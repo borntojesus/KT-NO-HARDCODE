@@ -5,6 +5,7 @@ Shared "no hardcode" lint for the fleet: ESLint plugin + stylelint config + CLI
 so no private data here.
 
 - **Stack:** plain ESM JS, no build. Node >= 22.5, pnpm 11 only.
+- **Status:** active — last commit 2026-11-15
 - **Consumers:** `pnpm add -D "no-hardcode@github:borntojesus/KT-NO-HARDCODE#vX.Y.Z"`, CI runs `pnpm exec no-hardcode`.
 
 ## Commands
