@@ -8,7 +8,7 @@ Scope: the code on `main` (4 commits, last 2026-12-20), README, CLAUDE.md, tests
 2. The real risks are silent false negatives: the CLI can exit 0 while files were never checked (F2, F3, F4, F9).
 3. There is no CI in the repo, so the lint of the fleet's lint is never run automatically (F1).
 4. Three unmerged branches already fix or document several things (list below). Merge `mac/fix-false-positives` first.
-5. 14 findings: 0 critical, 4 high/medium impact, the rest low. Three small docs fixes were applied on this branch.
+5. 14 findings: 0 critical, 4 high/medium impact, the rest low. One small docs fix (stale status date in CLAUDE.md) was applied on this branch; the rest stays in this report.
 
 ## Already in a branch (not repeated as new findings)
 
