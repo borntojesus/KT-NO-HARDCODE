@@ -34,22 +34,32 @@ const ATTRIBUTE_TYPES = new Set([
   "AstroTemplateLiteralAttribute",
 ]);
 
-/** The JSX/Astro attribute a string value belongs to, if any (up to 2 levels). */
-export function enclosingAttribute(node) {
-  let cur = node.parent;
-  for (let i = 0; i < 3 && cur; i++) {
-    if (ATTRIBUTE_TYPES.has(cur.type)) return cur;
-    if (cur.type !== "JSXExpressionContainer" && cur.type !== "TemplateLiteral") return null;
-    cur = cur.parent;
+// Follow values through wrappers and choices, but not conditions or nested calls.
+function valueExpression(node) {
+  while (node.parent) {
+    const p = node.parent;
+    if (
+      p.type === "TemplateLiteral" ||
+      p.type === "JSXExpressionContainer" ||
+      p.type === "LogicalExpression" ||
+      (p.type === "ConditionalExpression" && p.test !== node) ||
+      p.type === "TSAsExpression" ||
+      p.type === "TSSatisfiesExpression" ||
+      p.type === "TSTypeAssertion" ||
+      p.type === "TSNonNullExpression"
+    ) {
+      node = p;
+    } else break;
   }
-  return null;
+  return node;
 }
 
 /** True when the string is a module path or the value of a skipped attribute. */
 export function isNonStylingString(node) {
-  const target = node.type === "TemplateElement" ? node.parent : node;
+  const target = valueExpression(node);
   const p = target.parent;
   if (!p) return false;
+  if (ATTRIBUTE_TYPES.has(p.type)) return SKIP_ATTRIBUTES.has(attributeName(p));
   switch (p.type) {
     case "ImportDeclaration":
     case "ExportNamedDeclaration":
@@ -60,18 +70,23 @@ export function isNonStylingString(node) {
     case "TSImportType":
     case "TSModuleDeclaration":
       return true;
-    // Object keys are checked on purpose: clsx/cn/class:list objects use
-    // class strings as keys ({ "bg-[#fff]": active }).
-    case "CallExpression":
-      if (p.callee.type === "Identifier" && p.callee.name === "require") return true;
-      break;
-    case "TSLiteralType":
-      return false;
+    case "CallExpression": {
+      if (p.arguments[0] !== target) return false;
+      const { callee } = p;
+      if (callee.type === "Identifier") return callee.name === "require";
+      return (
+        callee.type === "MemberExpression" &&
+        !callee.computed &&
+        callee.object.type === "Identifier" &&
+        callee.object.name === "require" &&
+        callee.property.name === "resolve"
+      );
+    }
     default:
+      // Object keys are checked on purpose: clsx/cn/class:list objects use
+      // class strings as keys ({ "bg-[#fff]": active }).
+      return false;
   }
-  const attr = enclosingAttribute(target);
-  if (attr && SKIP_ATTRIBUTES.has(attributeName(attr))) return true;
-  return false;
 }
 
 /**

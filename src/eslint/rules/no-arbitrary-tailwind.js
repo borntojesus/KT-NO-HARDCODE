@@ -15,12 +15,14 @@ export default {
         "Arbitrary Tailwind value '{{token}}'. Use a theme token utility, or reference a token: '{{prefix}}-(--token)' / '{{prefix}}-[var(--token)]'.",
       property:
         "Arbitrary Tailwind property '{{token}}'. Add a utility or token in the theme instead of an inline property.",
+      modifier:
+        "Arbitrary Tailwind modifier in '{{token}}'. Use a theme modifier or reference a token with /[var(--token)].",
     },
   },
   create(context) {
     return stringVisitor((node, text) => {
       for (const hit of findArbitraryClasses(text)) {
-        const prefix = hit.utility.slice(0, hit.utility.indexOf("-["));
+        const prefix = hit.utility.split("-[", 1)[0];
         context.report({
           node,
           messageId: hit.kind,

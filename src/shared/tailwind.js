@@ -8,8 +8,12 @@
  */
 import { findColorLiterals } from "./colors.js";
 
-const ARBITRARY_VALUE_RE = /^[a-z][a-z0-9-]*-\[(.+)\](?:\/[\w.%\[\]()-]+)?$/;
-const ARBITRARY_PROPERTY_RE = /^\[([a-z-]+):(.+)\](?:\/[\w.%\[\]()-]+)?$/;
+const ARBITRARY_VALUE_RE = /^[a-z][a-z0-9-]*-\[(.+)\]$/;
+const ARBITRARY_PROPERTY_RE = /^\[(?:--[\w-]+|[a-z-]+):(.+)\]$/;
+// Only recognise slash modifiers on text and colour utilities. Other strings
+// with the same shape include route templates such as "blog-posts/[slug]".
+const MODIFIABLE_UTILITY_RE =
+  /^(?:text|bg|border|divide|outline|ring|shadow|decoration|placeholder|accent|caret|fill|stroke|from|via|to)-(?:[\w-]+|\((?:[a-z-]+:)?--[\w-]+\))$/;
 
 /** Split on a separator character, ignoring separators inside [] and (). */
 export function splitOutside(str, sep) {
@@ -55,21 +59,23 @@ const MATH_FNS = new Set(["calc", "min", "max", "clamp"]);
  * Raw lengths (px, rem, em, ...), colours, font names and keywords fail.
  */
 export function isTokenOnlyValue(raw) {
-  let v = raw.replace(/_/g, " ").trim();
+  // CSS function and unit names are case-insensitive. We only validate the
+  // shape of custom property names, whose underscores Tailwind preserves.
+  let v = raw.toLowerCase().replace(/(var\(--[\w-]+)|_/g, (_, name) => name ?? " ").trim();
   v = v.replace(/^[a-z-]+:(?=.*var\()/, ""); // type hint: `length:var(--x)`
-  if (!v.includes("var(--")) return false;
+  if (!v.includes("var(--") || v.includes("\0")) return false;
   if (findColorLiterals(v).length) return false;
-  // collapse var() calls, innermost first, so var(--a,var(--b)) also collapses
+  // Collapse inner calls first, using a marker that cannot be a literal fallback.
   let prev;
   do {
     prev = v;
-    v = v.replace(/var\(\s*--[\w-]+\s*(?:,\s*V\s*)?\)/g, "V");
+    v = v.replace(/var\(\s*--[\w-]+\s*(?:,\s*\0\s*)?\)/g, "\0");
   } while (v !== prev);
   if (v.includes("var(")) return false; // var with a literal fallback
-  const tokens = v.match(/[a-z]+(?=\()|[0-9.]+[a-z%]*|V|[()+\-*/,]|\S+/gi) ?? [];
+  const tokens = v.match(/[a-z]+(?=\()|[0-9.]+[a-z%]*|\0|[()+\-*/,]|\S+/g) ?? [];
   for (const t of tokens) {
-    if (t === "V" || /^[()+\-*/,]$/.test(t)) continue;
-    if (MATH_FNS.has(t.toLowerCase())) continue;
+    if (t === "\0" || /^[()+\-*/,]$/.test(t)) continue;
+    if (MATH_FNS.has(t)) continue;
     if (/^[0-9.]+$/.test(t)) continue; // unitless number / multiplier
     if (FULL_VIEWPORT.test(t)) continue;
     return false;
@@ -79,18 +85,22 @@ export function isTokenOnlyValue(raw) {
 
 /**
  * Inspect one class token. Returns null when fine, or
- * { kind: "value" | "property", utility } when it is a forbidden arbitrary value.
+ * { kind: "value" | "property" | "modifier", utility } for a forbidden value.
  */
 export function checkClassToken(token) {
   if (!token || token.length < 4 || !token.includes("[")) return null;
   const util = finalUtility(token);
-  let m = util.match(ARBITRARY_PROPERTY_RE);
-  if (m) {
-    return isTokenOnlyValue(m[2]) ? null : { kind: "property", utility: util };
+  const [base, suffix, extra] = splitOutside(util, "/");
+  if (extra !== undefined) return null;
+  const modifier = suffix?.match(/^\[(.+)\]$/);
+  if (suffix !== undefined && !modifier && !/^[\w.%()-]+$/.test(suffix)) return null;
+  const property = base.match(ARBITRARY_PROPERTY_RE);
+  const value = property ?? base.match(ARBITRARY_VALUE_RE);
+  if (value && !isTokenOnlyValue(value[1])) {
+    return { kind: property ? "property" : "value", utility: util };
   }
-  m = util.match(ARBITRARY_VALUE_RE);
-  if (m) {
-    return isTokenOnlyValue(m[1]) ? null : { kind: "value", utility: util };
+  if (modifier && (value || MODIFIABLE_UTILITY_RE.test(base)) && !isTokenOnlyValue(modifier[1])) {
+    return { kind: "modifier", utility: util };
   }
   return null;
 }

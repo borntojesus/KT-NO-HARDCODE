@@ -16,7 +16,7 @@ describe("exports", () => {
   });
   it("stylelint config shape", () => {
     assert.equal(stylelintConfig.rules["color-no-hex"], true);
-    assert.equal(stylelintConfig.rules["color-named"], "never");
+    assert.equal(stylelintConfig.rules["color-named"][0], "never");
     assert.ok(stylelintConfig.ignoreFiles.includes("/**/tokens/**"));
   });
 });

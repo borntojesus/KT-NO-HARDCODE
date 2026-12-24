@@ -1,4 +1,5 @@
 import stylelint from "stylelint";
+import { isTokenFontFamily, isTokenFontShorthand } from "../shared/fonts.js";
 import { findArbitraryClasses } from "../shared/tailwind.js";
 
 const {
@@ -6,33 +7,7 @@ const {
   utils: { report, ruleMessages },
 } = stylelint;
 
-const CSS_WIDE = new Set(["inherit", "initial", "unset", "revert", "revert-layer"]);
-const SYSTEM_FONTS = new Set(["caption", "icon", "menu", "message-box", "small-caption", "status-bar"]);
-
-function collapseVars(value) {
-  let v = value;
-  let prev;
-  do {
-    prev = v;
-    v = v.replace(/var\(\s*--[\w-]+\s*(?:,\s*V\s*)?\)/g, "V");
-  } while (v !== prev);
-  return v;
-}
-
-/** font-family: only var(--token) or a CSS-wide keyword. */
-export function isTokenFontFamily(raw) {
-  const v = raw.replace(/!important/i, "").trim();
-  if (CSS_WIDE.has(v.toLowerCase())) return true;
-  return collapseVars(v) === "V";
-}
-
-/** font shorthand: a single var(), a keyword, or anything that ends in var(--family). */
-export function isTokenFontShorthand(raw) {
-  const v = raw.replace(/!important/i, "").trim();
-  const lower = v.toLowerCase();
-  if (CSS_WIDE.has(lower) || SYSTEM_FONTS.has(lower)) return true;
-  return /(?:^|\s)V$/.test(collapseVars(v));
-}
+export { isTokenFontFamily, isTokenFontShorthand };
 
 const fontRuleName = "no-hardcode/font-family-tokens";
 const fontMessages = ruleMessages(fontRuleName, {
