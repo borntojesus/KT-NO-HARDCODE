@@ -1,0 +1,12 @@
+# Roadmap: next 10 steps (from the audit)
+
+1. Merge `mac/fix-false-positives`, run `pnpm test`, tag `v0.1.1`.
+2. Add CI (F1).
+3. Make skipped `.astro` visible, non-zero by default or `--strict` (F2).
+4. Anchor default ignores to the package root (F3).
+5. Fix spaced `#123` false positives with RuleTester cases (F4).
+6. Warn on bad `noHardcode` config and parser import errors (F6, F2).
+7. Reject unknown CLI flags, add `--version` (F9).
+8. Merge the runbook branch and write the Vue/Svelte gap into the README (F8, F13).
+9. Narrow `tenant*` default allow after checking real consumer names (F7).
+10. Measure consumer install weight, decide on peer dependencies (F10), and add an ESLint 9 CI job (F11).
