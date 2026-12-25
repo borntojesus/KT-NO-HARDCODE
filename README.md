@@ -128,6 +128,25 @@ export default [
 ];
 ```
 
+`configs.recommended` and `configs.astro` are built when the module is first
+imported, from the `package.json` nearest to the working directory ESLint was
+started in. In a monorepo, or when an editor starts ESLint from another
+folder, build one entry per package with an explicit `cwd` instead:
+
+```js
+// eslint.config.mjs at the monorepo root
+import { join } from "node:path";
+import { createRecommended } from "no-hardcode/eslint";
+
+const pkg = (p) => createRecommended({ cwd: join(import.meta.dirname, p) });
+export default [...pkg("apps/web"), ...pkg("packages/ui")];
+```
+
+With `cwd` the config is scoped to that package (ESLint `basePath`, ESLint
+>= 9.30): `files`, the default token globs and the package's `allow`/`ignore`
+resolve against its root, and files in other packages are not touched.
+`createAstroConfig({ cwd, parser })` works the same way.
+
 Named exports from `no-hardcode/eslint`: `plugin` (default), `rules`, `configs`,
 `recommended`, `astro`, `createRecommended({ cwd })`, `createAstroConfig({ cwd, parser })`.
 Rule ids: `no-hardcode/no-color-literal`, `no-hardcode/no-arbitrary-tailwind`,

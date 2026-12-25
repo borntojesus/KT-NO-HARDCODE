@@ -29,15 +29,23 @@ export const ruleSeverities = {
 export const JS_FILES = ["**/*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"];
 export const ASTRO_FILES = ["**/*.astro"];
 
+// With an explicit cwd the config is scoped to that package: `files` and the
+// package's allow/ignore globs resolve against its root (ESLint `basePath`),
+// so a monorepo root config can hold one entry per package.
+const scope = (options, project) => ("cwd" in options && options.cwd ? { basePath: project.root } : {});
+
 /**
  * Build the flat-config array for JS/TS. `cwd` decides which package.json
  * `noHardcode` key is read (allow + ignore globs are excluded from these rules).
+ * Passing `cwd` also scopes the config to that package (ESLint `basePath`).
  */
-export function createRecommended({ cwd = process.cwd() } = {}) {
+export function createRecommended(options = {}) {
+  const { cwd = process.cwd() } = options;
   const project = loadProjectConfig(cwd);
   return [
     {
       name: "no-hardcode/recommended",
+      ...scope(options, project),
       files: JS_FILES,
       ignores: [...project.allow, ...project.userIgnore],
       plugins: { "no-hardcode": plugin },
@@ -66,10 +74,12 @@ export async function resolveAstroParser(cwd = process.cwd()) {
  * be resolved from the project; without a parser it only adds the rules (use it
  * after `eslint-plugin-astro`'s config, which sets the parser).
  */
-export function createAstroConfig({ cwd = process.cwd(), parser = null } = {}) {
+export function createAstroConfig(options = {}) {
+  const { cwd = process.cwd(), parser = null } = options;
   const project = loadProjectConfig(cwd);
   const config = {
     name: "no-hardcode/astro",
+    ...scope(options, project),
     files: ASTRO_FILES,
     ignores: [...project.allow, ...project.userIgnore],
     plugins: { "no-hardcode": plugin },

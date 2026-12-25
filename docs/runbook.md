@@ -48,6 +48,7 @@ node bin/no-hardcode.js fixtures/bad    # must exit 1
 - `typescript` is pinned `~6.0` because `typescript-eslint` 8 supports TypeScript < 6.1.
 - Object keys are checked on purpose (clsx/cn/class:list keys are class strings).
 - In `.astro` an inline `style="color:#fff"` is reported twice by the CLI (harmless).
+- `configs.recommended`/`configs.astro` read the `package.json` nearest to `process.cwd()` at import; monorepos use `createRecommended({ cwd })`, which sets ESLint `basePath` to that package.
 - Symlinks are followed with a real-path guard (no loops, no double reports); broken links warn on stderr.
 - `build`, `out` and `public` are ignored only at the package root and in `apps/*`, `packages/*`; deeper folders with those names are linted.
 
