@@ -71,8 +71,22 @@ describe("cli", () => {
     assert.equal(r.status, 1);
     assert.match(r.stdout, /^::error file=fixtures\/bad\/[^,]+,line=\d+,col=\d+,title=/m);
     assert.equal(run("--format=github", "fixtures/good").status, 0);
-    assert.equal(run("--format", "json", "fixtures/good").status, 2);
+    assert.equal(run("--format", "xml", "fixtures/good").status, 2);
     assert.equal(run("--format").status, 2);
+  });
+
+  it("prints one parseable JSON document with --format json", () => {
+    const bad = run("--format", "json", "fixtures/bad");
+    assert.equal(bad.status, 1);
+    const doc = JSON.parse(bad.stdout);
+    assert.equal(doc.total, doc.problems.length);
+    assert.ok(doc.total > 0 && doc.checked > 0);
+    assert.equal(Object.values(doc.counts).reduce((a, b) => a + b, 0), doc.total);
+    assert.ok(doc.counts["color-no-hex"] > 0);
+    assert.match(doc.problems[0].file, /^fixtures\/bad\//);
+    const good = run("--format=json", "fixtures/good");
+    assert.equal(good.status, 0);
+    assert.deepEqual(JSON.parse(good.stdout).problems, []);
   });
 
   it("anchors apps/*/build but lints apps/*/src/build", () => {

@@ -17,7 +17,7 @@ const HELP = `Usage: no-hardcode [paths...]
 Checks that components use design tokens only: no colour literals, no
 arbitrary Tailwind values, no raw font families. Default path is ".".
 Reads "noHardcode": { "allow": [...], "ignore": [...] } from the nearest package.json.
-Options: -h, --help; -v, --version; --format text|github (github prints ::error annotations).
+Options: -h, --help; -v, --version; --format text|github|json (github prints ::error annotations, json one document).
 Exit code 0 clean, 1 problems found, 2 usage error or path not found.`;
 
 function walk(dir, root, isIgnored, out) {
@@ -56,8 +56,8 @@ export async function run(argv) {
       format = a === "--format" ? (argv[++i] ?? "") : a.slice("--format=".length);
     } else args.push(a);
   }
-  if (format !== "text" && format !== "github") {
-    console.error(`no-hardcode: unknown format: ${format || "(missing)"} (use text or github)\n\n${HELP}`);
+  if (!["text", "github", "json"].includes(format)) {
+    console.error(`no-hardcode: unknown format: ${format || "(missing)"} (use text, github or json)\n\n${HELP}`);
     return 2;
   }
   const unknown = args.filter((a) => a.startsWith("-"));
@@ -170,6 +170,14 @@ export async function run(argv) {
   }
 
   problems.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.column - b.column);
+  if (format === "json") {
+    const counts = {};
+    for (const p of problems) counts[p.rule] = (counts[p.rule] ?? 0) + 1;
+    const checked = js.length + css.length + (astroParser ? astro.length : 0);
+    const list = problems.map((p) => ({ file: relative(cwd, p.file) || p.file, line: p.line, column: p.column, rule: p.rule, message: p.message }));
+    console.log(JSON.stringify({ checked, total: problems.length, counts, problems: list }, null, 2));
+    return problems.length ? 1 : 0;
+  }
   for (const p of problems) {
     const rel = relative(cwd, p.file) || p.file;
     if (format === "github") {

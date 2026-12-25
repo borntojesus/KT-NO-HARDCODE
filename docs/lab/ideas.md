@@ -3,7 +3,7 @@
 | Idea | Cheap test |
 | --- | --- |
 | ~~`--format github`~~ built 2026-12-25 | n/a |
-| `--format json` for dashboards | Pipe output through `jq`, count findings per rule on one consumer |
+| ~~`--format json`~~ built 2026-12-26 (third pass) | Pipe output through `jq`, count findings per rule on one consumer |
 | Per-rule counts and a "disables used" count to track escape hatches | grep `eslint-disable no-hardcode` across consumers (assumption: few) |
 | Autofix for the safe cases (`#fff` equal to a known token value) | Hand-map 10 literals from one consumer, see how many resolve |
 | Baseline file so a legacy project can adopt the lint without fixing everything first | Run on one old consumer, count findings; if > 100 (assumption) a baseline is needed |

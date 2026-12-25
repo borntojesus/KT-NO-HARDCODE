@@ -144,3 +144,11 @@ Checked: merged `origin/mac/offload-fix25-kt-no-hardcode-041551` (clean), reread
 - Finished (e47df21): tests for `apps/*/build` vs `apps/*/src/build` and the non-array `allow` warning (F12 partial).
 - Built: `--format github` (`::error` annotations), from `docs/lab/ideas.md`, with tests and README (e47df21) (roadmap line added).
 - Needs the owner: F1 CI runner, F2 non-zero exit for skipped `.astro`, F4 spaced `#1234`, F7 `tenant*` glob, F10 peers, F14 symlinks (unmeasured), tag `v0.1.1`.
+
+## Third pass 2026-12-25
+
+- Proved by running: merged `origin/mac/offload-pass2-kt-no-hardcode-050727` (clean); `pnpm install --frozen-lockfile`, `pnpm test` 143/143 before, 144/144 after; `fixtures/bad` exits 1, `fixtures/good` exits 0; `--version`, unknown flag (2), missing/unknown `--format` (2), missing path (2), empty project (0), file name with `,` and `:` in a github annotation all behave as documented (no defects found).
+- Fixed: nothing broken found; the old test that expected `--format json` to be rejected was updated.
+- Built: `--format json` (single JSON document with per-rule counts) with test, README and ideas.md updated (third-pass commit, see git log).
+- Still unproven: ESLint 9 compatibility, GitHub rendering of annotations on a real PR, install weight (F10).
+- Needs the owner: unchanged from the second pass (F1 CI, F2 exit code for skipped `.astro`, F4, F7, F10, F14, tag `v0.1.1`).
