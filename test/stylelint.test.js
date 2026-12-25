@@ -12,6 +12,16 @@ const lint = async (code, codeFilename = "/project/src/components/x.css", cfg = 
 };
 
 describe("stylelint config", () => {
+  it("matches color functions case-insensitively without matching color-mix", async () => {
+    const rules = await lint(`.a { color: RGB(0 0 0); background: linear-gradient(OkLCh(0.7 0.1 200), var(--bg));
+                              border-color: color-mix(in srgb, var(--fg), var(--bg)); }`);
+    assert.deepEqual(rules, ["function-disallowed-list", "function-disallowed-list"]);
+  });
+
+  it("treats a URL path named after a color as a resource", async () => {
+    assert.deepEqual(await lint(`.a { mask: url(red); background: url(blue) green; }`), ["color-named"]);
+  });
+
   it("flags hex, colour functions, named colours, raw fonts", async () => {
     const rules = await lint(
       `.a { color: #fff; border: 1px solid #0d827580; background: rgb(0 0 0); outline-color: hsl(1 2% 3%);
@@ -40,6 +50,23 @@ describe("stylelint config", () => {
     assert.deepEqual(await lint(`.a { font: 600 1rem/1.2 Inter, sans-serif; }`), ["no-hardcode/font-family-tokens"]);
   });
 
+  it("rejects a raw family before a font shorthand token fallback", async () => {
+    assert.deepEqual(await lint(`.a { font: italic 1rem "Open Sans", var(--sans); }`), ["no-hardcode/font-family-tokens"]);
+  });
+
+  it("allows commas inside font size functions and nested token fallbacks", async () => {
+    assert.deepEqual(await lint(`.a { font: clamp(1rem, 2vw, 2rem) var(--sans, var(--body)); }`), []);
+  });
+
+  it("recognizes case-insensitive CSS variable functions", async () => {
+    assert.deepEqual(await lint(`.a { font-family: VAR(--sans); font: 1rem Var(--serif); }`), []);
+  });
+
+  it("rejects the literal font name V in family, shorthand and fallback positions", async () => {
+    const rules = await lint(`.a { font-family: V; font: 1rem V; font-family: var(--sans, V); }`);
+    assert.deepEqual(rules, Array(3).fill("no-hardcode/font-family-tokens"));
+  });
+
   it("does not error on Tailwind v4 at-rules", async () => {
     const rules = await lint(
       `@import "tailwindcss";
@@ -58,6 +85,21 @@ describe("stylelint config", () => {
   it("flags arbitrary values inside @apply", async () => {
     assert.deepEqual(await lint(`.a { @apply p-4 bg-[#fff]; }`), ["no-hardcode/no-arbitrary-tailwind"]);
     assert.deepEqual(await lint(`.a { @apply w-[var(--w)]; }`), []);
+  });
+
+  it("checks arbitrary @apply modifiers separately from their utilities", async () => {
+    const code = `.a {
+      @apply text-[length:var(--size)]/[var(--leading)] bg-[var(--brand)]/50;
+      @apply text-sm/[23px] [--step-2:16px];
+    }`;
+    const { results } = await stylelint.lint({ code, config });
+    const warnings = results[0].warnings;
+    assert.deepEqual(warnings.map(({ rule, line }) => [rule, line]), [
+      ["no-hardcode/no-arbitrary-tailwind", 3],
+      ["no-hardcode/no-arbitrary-tailwind", 3],
+    ]);
+    assert.match(warnings[0].text, /text-sm\/\[23px\]/);
+    assert.match(warnings[1].text, /\[--step-2:16px\]/);
   });
 
   it("lints <style> blocks of .astro, .vue and .html", async () => {

@@ -25,8 +25,8 @@ export const HTML_LIKE_FILES = ["**/*.astro", "**/*.vue", "**/*.html", "**/*.sve
 
 export const rules = {
   "color-no-hex": true,
-  "function-disallowed-list": [COLOR_FUNCTIONS],
-  "color-named": "never",
+  "function-disallowed-list": [[new RegExp(`^(?:${COLOR_FUNCTIONS.join("|")})$`, "i")]],
+  "color-named": ["never", { ignoreFunctions: [/^url$/i] }],
   "no-hardcode/font-family-tokens": true,
   "no-hardcode/no-arbitrary-tailwind": true,
 };

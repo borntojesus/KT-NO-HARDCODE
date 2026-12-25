@@ -1,26 +1,14 @@
+import { isTokenFontFamily } from "../../shared/fonts.js";
 import { attributeName, isNonStylingString } from "../strings.js";
 
-const CSS_WIDE = new Set(["inherit", "initial", "unset", "revert", "revert-layer"]);
+export { isTokenFontFamily };
 
-/** A font-family value is fine when it is only var(--token) (nested var fallbacks ok) or a CSS-wide keyword. */
-export function isTokenFontFamily(raw) {
-  let v = String(raw).replace(/!important/i, "").trim();
-  if (CSS_WIDE.has(v.toLowerCase())) return true;
-  let prev;
-  do {
-    prev = v;
-    v = v.replace(/var\(\s*--[\w-]+\s*(?:,\s*V\s*)?\)/g, "V");
-  } while (v !== prev);
-  return v === "V";
-}
-
-const CSS_DECL_RE = /(?<![\w-])font-family\s*:\s*([^;}"'`]*)/gi;
+// Require a closing quote so that an opening quote before an interpolation is skipped.
+const CSS_DECL_RE = /(?<![\w-])font-family\s*:\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^;}"'`]*)/gi;
 
 function keyName(prop) {
-  if (prop.computed) return null;
-  if (prop.key.type === "Identifier") return prop.key.name;
-  if (prop.key.type === "Literal") return String(prop.key.value);
-  return null;
+  if (!prop.computed && prop.key.type === "Identifier") return prop.key.name;
+  return staticString(prop.key);
 }
 
 function staticString(node) {
@@ -52,10 +40,26 @@ export default {
       reported.add(node);
       context.report({ node, messageId: "font", data: { value: value.trim().slice(0, 60) } });
     };
+    const checkFont = (node) => {
+      if (!node) return;
+      if (node.type === "TSAsExpression" || node.type === "TSSatisfiesExpression") {
+        checkFont(node.expression);
+      } else if (node.type === "ConditionalExpression") {
+        checkFont(node.consequent);
+        checkFont(node.alternate);
+      } else if (node.type === "LogicalExpression") {
+        if (node.operator !== "&&") checkFont(node.left);
+        checkFont(node.right);
+      } else {
+        const value = staticString(node);
+        if (value !== null && !isTokenFontFamily(value)) report(node, value);
+      }
+    };
     const checkCssText = (node, text) => {
       if (!text || !/font-family/i.test(text)) return;
       if (isNonStylingString(node)) return;
-      for (const m of text.matchAll(CSS_DECL_RE)) {
+      const css = text.replace(/\/\*[\s\S]*?\*\//g, " ");
+      for (const m of css.matchAll(CSS_DECL_RE)) {
         const value = m[1].trim();
         if (!value) continue; // value comes from an interpolation
         if (!isTokenFontFamily(value)) report(node, value);
@@ -65,16 +69,14 @@ export default {
       Property(node) {
         const name = keyName(node);
         if (name !== "fontFamily" && name !== "font-family") return;
-        const value = staticString(node.value);
-        if (value !== null && !isTokenFontFamily(value)) report(node.value, value);
+        checkFont(node.value);
       },
       JSXAttribute(node) {
         const name = attributeName(node);
         if (name !== "fontFamily" && name !== "font-family") return;
         let v = node.value;
         if (v && v.type === "JSXExpressionContainer") v = v.expression;
-        const value = staticString(v);
-        if (value !== null && !isTokenFontFamily(value)) report(v, value);
+        checkFont(v);
       },
       Literal(node) {
         if (typeof node.value === "string") checkCssText(node, node.value);

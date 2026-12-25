@@ -1,11 +1,11 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
-import { extname, join, relative, resolve, sep } from "node:path";
+import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import picomatch from "picomatch";
 import { ESLint } from "eslint";
 import stylelint from "stylelint";
 import { createRecommended, createAstroConfig, resolveAstroParser } from "./eslint/index.js";
 import { createConfig as createStylelintConfig } from "./stylelint/index.js";
-import { loadProjectConfig } from "./shared/config.js";
+import { DEFAULT_IGNORE, findPackageRoot, loadProjectConfig } from "./shared/config.js";
 
 const JS_EXT = new Set([".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"]);
 const CSS_EXT = new Set([".css"]);
@@ -20,7 +20,7 @@ Reads "noHardcode": { "allow": [...], "ignore": [...] } from the nearest package
 Options: -h, --help; -v, --version; --format text|github|json (github prints ::error annotations, json one document).
 Exit code 0 clean, 1 problems found, 2 usage error or path not found.`;
 
-function walk(dir, root, isIgnored, out) {
+function walk(dir, project) {
   let entries;
   try {
     entries = readdirSync(dir, { withFileTypes: true });
@@ -29,14 +29,23 @@ function walk(dir, root, isIgnored, out) {
   }
   for (const e of entries) {
     const abs = join(dir, e.name);
-    const rel = relative(root, abs).split(sep).join("/");
     if (e.isDirectory()) {
-      if (isIgnored(`${rel}/`) || isIgnored(`${rel}/x`)) continue;
-      walk(abs, root, isIgnored, out);
+      if (!project.ignored(`${project.toRel(abs)}/`)) walk(abs, project);
     } else if (e.isFile()) {
-      if (!isIgnored(rel)) out.push(abs);
+      project.files.add(abs);
     }
   }
+}
+
+function createProject(root) {
+  const { ignore, allow } = loadProjectConfig(root);
+  return {
+    root,
+    files: new Set(),
+    toRel: (abs) => relative(root, abs).split(sep).join("/"),
+    ignored: picomatch(ignore, { dot: true }),
+    allowed: picomatch(allow, { dot: true }),
+  };
 }
 
 export async function run(argv) {
@@ -68,17 +77,10 @@ export async function run(argv) {
   const targets = [...args];
   if (targets.length === 0) targets.push(".");
   const cwd = process.cwd();
-  const project = loadProjectConfig(resolve(cwd, targets[0]));
-  const root = project.root;
-
-  const opts = { dot: true };
-  const ignored = picomatch(project.ignore, opts);
-  const allowed = picomatch(project.allow, opts);
-  const toRel = (abs) => relative(root, abs).split(sep).join("/");
-  // paths outside the project root are matched against their absolute path
-  const isIgnored = (rel) => ignored(rel);
-
-  const files = [];
+  const defaultIgnored = picomatch(DEFAULT_IGNORE, { dot: true });
+  // ESLint ignores paths outside its cwd. Each target needs its own package's
+  // config, even when other packages were named on the same command line.
+  const projects = new Map();
   for (const t of targets) {
     const abs = resolve(cwd, t);
     let st;
@@ -88,23 +90,61 @@ export async function run(argv) {
       console.error(`no-hardcode: path not found: ${t}`);
       return 2;
     }
-    if (st.isDirectory()) walk(abs, root, isIgnored, files);
-    else files.push(abs);
+    // A package.json inside dist or node_modules must not hide that directory
+    // from the default ignores. Globstars do not match leading ".." segments.
+    const path = relative(cwd, abs).split(sep).filter((part) => part !== "..").join("/");
+    if (defaultIgnored(path)) continue;
+    const dir = st.isDirectory() ? abs : dirname(abs);
+    const root = findPackageRoot(dir) ?? dir;
+    if (!projects.has(root)) projects.set(root, createProject(root));
+    const project = projects.get(root);
+    if (st.isDirectory()) walk(abs, project);
+    else project.files.add(abs);
   }
 
+  const problems = [];
+  let checked = 0;
+  for (const project of projects.values()) {
+    checked += await lintProject(project, problems);
+  }
+
+  problems.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.column - b.column);
+  if (format === "json") {
+    const counts = {};
+    for (const p of problems) counts[p.rule] = (counts[p.rule] ?? 0) + 1;
+    const list = problems.map((p) => ({ file: relative(cwd, p.file) || p.file, line: p.line, column: p.column, rule: p.rule, message: p.message }));
+    console.log(JSON.stringify({ checked, total: problems.length, counts, problems: list }, null, 2));
+    return problems.length ? 1 : 0;
+  }
+  for (const p of problems) {
+    const rel = relative(cwd, p.file) || p.file;
+    if (format === "github") {
+      // GitHub Actions annotation; escape per the workflow-command rules
+      const esc = (v) => String(v).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+      const escProp = (v) => esc(v).replace(/:/g, "%3A").replace(/,/g, "%2C");
+      console.log(`::error file=${escProp(rel)},line=${p.line},col=${p.column},title=${escProp(p.rule)}::${esc(p.message)}`);
+    } else console.log(`${rel}:${p.line}:${p.column}  ${p.message}  [${p.rule}]`);
+  }
+  if (problems.length) {
+    console.log(`\nno-hardcode: ${problems.length} problem(s) in ${new Set(problems.map((p) => p.file)).size} file(s), ${checked} file(s) checked.`);
+    return 1;
+  }
+  console.log(`no-hardcode: ok, ${checked} file(s) checked.`);
+  return 0;
+}
+
+async function lintProject({ root, files, toRel, ignored, allowed }, problems) {
   const js = [];
   const css = [];
   const astro = [];
   for (const f of files) {
     const rel = toRel(f);
-    if (allowed(rel)) continue;
+    if (ignored(rel) || allowed(rel)) continue;
     const ext = extname(f).toLowerCase();
     if (JS_EXT.has(ext)) js.push(f);
     if (CSS_EXT.has(ext) || HTML_EXT.has(ext)) css.push(f);
     if (ext === ".astro") astro.push(f);
   }
-
-  const problems = [];
 
   // ESLint: only our rules, the project's eslint.config is not loaded.
   const astroParser = astro.length ? await resolveAstroParser(root) : null;
@@ -169,29 +209,6 @@ export async function run(argv) {
     }
   }
 
-  problems.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.column - b.column);
-  if (format === "json") {
-    const counts = {};
-    for (const p of problems) counts[p.rule] = (counts[p.rule] ?? 0) + 1;
-    const checked = js.length + css.length + (astroParser ? astro.length : 0);
-    const list = problems.map((p) => ({ file: relative(cwd, p.file) || p.file, line: p.line, column: p.column, rule: p.rule, message: p.message }));
-    console.log(JSON.stringify({ checked, total: problems.length, counts, problems: list }, null, 2));
-    return problems.length ? 1 : 0;
-  }
-  for (const p of problems) {
-    const rel = relative(cwd, p.file) || p.file;
-    if (format === "github") {
-      // GitHub Actions annotation; escape per the workflow-command rules
-      const esc = (v) => String(v).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
-      const escProp = (v) => esc(v).replace(/:/g, "%3A").replace(/,/g, "%2C");
-      console.log(`::error file=${escProp(rel)},line=${p.line},col=${p.column},title=${escProp(p.rule)}::${esc(p.message)}`);
-    } else console.log(`${rel}:${p.line}:${p.column}  ${p.message}  [${p.rule}]`);
-  }
-  const checked = js.length + css.length + (astroParser ? astro.length : 0);
-  if (problems.length) {
-    console.log(`\nno-hardcode: ${problems.length} problem(s) in ${new Set(problems.map((p) => p.file)).size} file(s), ${checked} file(s) checked.`);
-    return 1;
-  }
-  console.log(`no-hardcode: ok, ${checked} file(s) checked.`);
-  return 0;
+  // Every Astro file is already in the CSS list for its style blocks.
+  return js.length + css.length;
 }

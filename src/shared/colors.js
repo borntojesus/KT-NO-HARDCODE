@@ -14,8 +14,8 @@ export const COLOR_FUNCTIONS = [
 ];
 
 // A hex colour as a standalone token: not glued to a word, a path, an entity
-// (`&#123;`) or a URL fragment (`/#abc`). 3, 4, 6 or 8 hex digits.
-const HEX_RE = /(?<![\w#&/.\-$@])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])/g;
+// (`&#123;`) or a URL fragment (`/#abc`, `url('#abc')`). 3, 4, 6 or 8 hex digits.
+const HEX_RE = /(?<![\w#&/.\-$@])(?<!\burl\(\s*['"]?)#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?![\w-])/gi;
 const FN_RE = new RegExp(`(?<![\\w-])(${COLOR_FUNCTIONS.join("|")})\\(`, "gi");
 
 /**
@@ -24,6 +24,13 @@ const FN_RE = new RegExp(`(?<![\\w-])(${COLOR_FUNCTIONS.join("|")})\\(`, "gi");
 export function findColorLiterals(str) {
   const out = [];
   if (typeof str !== "string" || str.length < 4) return out;
+  // In arbitrary Tailwind values, underscores represent CSS spaces. Preserve
+  // URLs, escaped underscores and variants, and keep the original offsets.
+  if (str.includes("_") && str.includes("[")) {
+    str = str.replace(/(?:-\[|\[[a-z-]+:)[^\s[\]]+\](?!:)/gi, (value) =>
+      value.replace(/url\([^)]*\)|(?<!\\)_/gi, (part) => (part === "_" ? " " : part)),
+    );
+  }
   for (const m of str.matchAll(HEX_RE)) out.push({ index: m.index, text: m[0] });
   for (const m of str.matchAll(FN_RE)) out.push({ index: m.index, text: `${m[1]}()` });
   return out.sort((a, b) => a.index - b.index);

@@ -39,8 +39,9 @@ Every string literal and template quasi is split on whitespace (this covers
 `className`, `class`, `class:list`, `cn()`, `clsx()`, `cva()`, `tv()` objects and
 object keys). For each token the important `!` (prefix or v4 suffix) and the
 negative `-` are stripped and variants are split on `:` outside brackets. Only the
-final utility is checked, and only if it looks like Tailwind:
-`^[a-z][a-z0-9-]*-\[.+\]$` or `^\[[a-z-]+:.+\]$`. Variants with brackets are
+final utility is checked. This includes arbitrary values, arbitrary properties
+such as `[--step-2:16px]`, and bracketed modifiers on text and colour utilities
+such as `text-sm/[23px]`. Variants with brackets are
 fine: `data-[state=open]:`, `[&>svg]:`, `group-data-[x]:`, `aria-[…]:`,
 `supports-[…]:`, `max-[600px]:`.
 
@@ -164,8 +165,9 @@ Extend per project in `package.json` (globs relative to that package.json):
   `globals.css` with `@theme { --color-brand: #0d8275; }` usually goes here.
 - `ignore`: files not linted at all (generated code, vendored files).
 
-The CLI, `configs.recommended` and the stylelint config all read the nearest
-`package.json` from the working directory.
+The CLI uses the nearest `package.json` for each path on the command line.
+With no paths it starts in the working directory, as do `configs.recommended`
+and the stylelint config.
 
 For a rare, justified exception use the usual comments:
 

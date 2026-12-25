@@ -16,3 +16,5 @@ Built 2026-12-25: step 7 (unknown flags rejected, `--version`) and `--format git
 Third pass 2026-12-25: `--format json` built (ideas.md). Baseline file and autofix remain open; both need a consumer sample or an owner call.
 
 Fourth pass 2026-12-25: step 2 done. `.github/workflows/ci.yml` runs `pnpm test`, requires `fixtures/bad` to fail and `fixtures/good` to pass. Not run on GitHub yet (needs a push to main or a PR); the ESLint 9 job (step 10) is still open.
+
+Fifth pass 2026-12-25: step 1 merged (without the tag). `mac/fix-false-positives` (e13ca90) merged into this branch; the `src/cli.js` conflict kept per-package configs from that branch and `--format text|github|json`, `--version` and unknown-flag checks from this one. `pnpm test` 210/210, `fixtures/bad` exits 1, `fixtures/good` exits 0. Tag `v0.1.1` still needs the owner.
