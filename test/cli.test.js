@@ -183,4 +183,53 @@ describe("cli", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  describe("--strict and skipped .astro", () => {
+    // A temp project with no node_modules, so astro-eslint-parser is missing.
+    function astroProject(t) {
+      const dir = tempFixture(t);
+      writeFileSync(join(dir, "package.json"), '{"name":"nh-astro-strict"}');
+      writeFileSync(join(dir, "Page.astro"), '<div class="p-4">hi</div>\n');
+      return dir;
+    }
+    const runIn = (dir, ...args) => spawnSync(process.execPath, [bin, ...args], { cwd: dir, encoding: "utf8" });
+
+    it("warns but exits 0 without --strict", (t) => {
+      const r = runIn(astroProject(t));
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.match(r.stderr, /warning: 1 \.astro file\(s\)/);
+      assert.match(r.stdout, /no-hardcode: ok/);
+    });
+
+    it("exits 1 with --strict and says why", (t) => {
+      const r = runIn(astroProject(t), "--strict");
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.match(r.stderr, /--strict: 1 \.astro file\(s\) not fully checked/);
+      assert.match(r.stdout, /failed \(--strict\)/);
+      assert.doesNotMatch(r.stdout, /no-hardcode: ok/);
+    });
+
+    it("reports skipped in JSON and fails with --strict", (t) => {
+      const dir = astroProject(t);
+      const plain = runIn(dir, "--format", "json");
+      assert.equal(plain.status, 0, plain.stderr);
+      assert.equal(JSON.parse(plain.stdout).skipped, 1);
+      const strict = runIn(dir, "--format", "json", "--strict");
+      assert.equal(strict.status, 1, strict.stderr);
+      assert.equal(JSON.parse(strict.stdout).skipped, 1);
+    });
+
+    it("prints a GitHub annotation with --strict --format github", (t) => {
+      const r = runIn(astroProject(t), "--strict", "--format=github");
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.match(r.stdout, /^::error title=no-hardcode --strict::1 \.astro file\(s\)/m);
+    });
+
+    it("passes --strict when the parser is installed (fixtures)", () => {
+      const r = run("--strict", "fixtures/good");
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      const bad = run("--strict", "--format", "json", "fixtures/bad");
+      assert.equal(JSON.parse(bad.stdout).skipped, 0);
+    });
+  });
 });

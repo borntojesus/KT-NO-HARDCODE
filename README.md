@@ -99,12 +99,16 @@ so source folders such as `src/components/build` are still checked.
 `--format github` prints each finding as a `::error file=...,line=...` annotation
 so it shows on the pull request diff.
 
-`--format json` prints a single JSON document on stdout (`checked`, `total`, `counts` per rule,
+`--format json` prints a single JSON document on stdout (`checked`, `skipped`, `total`, `counts` per rule,
 `problems[]` with file, line, column, rule, message) for dashboards; exit codes are unchanged.
 
 Exit codes: 0 clean, 1 problems found, 2 usage error or path not found.
 Without `astro-eslint-parser` the script and markup of `.astro` files are
 skipped (warning on stderr, exit code unchanged); `<style>` blocks are still checked.
+Pass `--strict` to make that skip fail the run (exit 1, plus an `::error`
+annotation with `--format github`); `--format json` always reports the count
+as `skipped`. Use it in CI for Astro projects so a missing parser cannot hide
+unchecked markup.
 Vue and Svelte files only get their `<style>` blocks checked, and `.scss`,
 `.less` and `.mdx` are not picked up.
 

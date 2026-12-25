@@ -20,3 +20,5 @@ Fourth pass 2026-12-25: step 2 done. `.github/workflows/ci.yml` runs `pnpm test`
 Fifth pass 2026-12-25: step 1 merged (without the tag). `mac/fix-false-positives` (e13ca90) merged into this branch; the `src/cli.js` conflict kept per-package configs from that branch and `--format text|github|json`, `--version` and unknown-flag checks from this one. `pnpm test` 210/210, `fixtures/bad` exits 1, `fixtures/good` exits 0. Tag `v0.1.1` still needs the owner.
 
 Fifth pass 2026-12-25: step 8 done. Runbook branch (9d0a27a) merged with its `shared-*` tests; stale runbook lines (exit code 2, silent config fallback, no CI, unmerged branches) corrected against the code. The Vue/Svelte gap was already in the README. `pnpm test` 222/222.
+
+Fifth pass 2026-12-25: step 3 done as opt-in. `--strict` exits 1 when `.astro` scripts/markup are skipped (stderr reason, `::error` with `--format github`); `--format json` adds `skipped`. Default exit code unchanged, so no consumer CI changes; making `--strict` the default is still an owner call (F2). `lint:fixtures` now runs with `--strict`. Open: F4, F5, F7, F10/F11 (ESLint 9 job), F14, tag.

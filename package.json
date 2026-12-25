@@ -31,7 +31,7 @@
   ],
   "scripts": {
     "test": "node --test \"test/*.test.js\"",
-    "lint:fixtures": "node bin/no-hardcode.js fixtures/good"
+    "lint:fixtures": "node bin/no-hardcode.js --strict fixtures/good"
   },
   "keywords": [
     "eslint-plugin",

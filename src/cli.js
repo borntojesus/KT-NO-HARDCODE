@@ -17,7 +17,8 @@ const HELP = `Usage: no-hardcode [paths...]
 Checks that components use design tokens only: no colour literals, no
 arbitrary Tailwind values, no raw font families. Default path is ".".
 Reads "noHardcode": { "allow": [...], "ignore": [...] } from the nearest package.json.
-Options: -h, --help; -v, --version; --format text|github|json (github prints ::error annotations, json one document).
+Options: -h, --help; -v, --version; --format text|github|json (github prints ::error annotations, json one document);
+  --strict  exit 1 when .astro scripts/markup are skipped (astro-eslint-parser missing).
 Exit code 0 clean, 1 problems found, 2 usage error or path not found.`;
 
 function walk(dir, project) {
@@ -58,10 +59,12 @@ export async function run(argv) {
     return 0;
   }
   let format = "text";
+  let strict = false;
   const args = [];
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === "--format" || a.startsWith("--format=")) {
+    if (a === "--strict") strict = true;
+    else if (a === "--format" || a.startsWith("--format=")) {
       format = a === "--format" ? (argv[++i] ?? "") : a.slice("--format=".length);
     } else args.push(a);
   }
@@ -104,8 +107,16 @@ export async function run(argv) {
 
   const problems = [];
   let checked = 0;
+  let skipped = 0;
   for (const project of projects.values()) {
-    checked += await lintProject(project, problems);
+    const r = await lintProject(project, problems);
+    checked += r.checked;
+    skipped += r.skipped;
+  }
+  // --strict: unchecked .astro markup is a failure, not a warning.
+  const strictFail = strict && skipped > 0;
+  if (strictFail) {
+    console.error(`no-hardcode: --strict: ${skipped} .astro file(s) not fully checked; install astro-eslint-parser in the project.`);
   }
 
   problems.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.column - b.column);
@@ -113,8 +124,8 @@ export async function run(argv) {
     const counts = {};
     for (const p of problems) counts[p.rule] = (counts[p.rule] ?? 0) + 1;
     const list = problems.map((p) => ({ file: relative(cwd, p.file) || p.file, line: p.line, column: p.column, rule: p.rule, message: p.message }));
-    console.log(JSON.stringify({ checked, total: problems.length, counts, problems: list }, null, 2));
-    return problems.length ? 1 : 0;
+    console.log(JSON.stringify({ checked, skipped, total: problems.length, counts, problems: list }, null, 2));
+    return problems.length || strictFail ? 1 : 0;
   }
   for (const p of problems) {
     const rel = relative(cwd, p.file) || p.file;
@@ -125,8 +136,15 @@ export async function run(argv) {
       console.log(`::error file=${escProp(rel)},line=${p.line},col=${p.column},title=${escProp(p.rule)}::${esc(p.message)}`);
     } else console.log(`${rel}:${p.line}:${p.column}  ${p.message}  [${p.rule}]`);
   }
+  if (strictFail && format === "github") {
+    console.log(`::error title=no-hardcode --strict::${skipped} .astro file(s) not fully checked: install astro-eslint-parser`);
+  }
   if (problems.length) {
     console.log(`\nno-hardcode: ${problems.length} problem(s) in ${new Set(problems.map((p) => p.file)).size} file(s), ${checked} file(s) checked.`);
+    return 1;
+  }
+  if (strictFail) {
+    console.log(`no-hardcode: failed (--strict), ${checked} file(s) checked, ${skipped} .astro file(s) skipped.`);
     return 1;
   }
   console.log(`no-hardcode: ok, ${checked} file(s) checked.`);
@@ -210,5 +228,5 @@ async function lintProject({ root, files, toRel, ignored, allowed }, problems) {
   }
 
   // Every Astro file is already in the CSS list for its style blocks.
-  return js.length + css.length;
+  return { checked: js.length + css.length, skipped: astroParser ? 0 : astro.length };
 }
