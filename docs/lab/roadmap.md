@@ -18,3 +18,5 @@ Third pass 2026-12-25: `--format json` built (ideas.md). Baseline file and autof
 Fourth pass 2026-12-25: step 2 done. `.github/workflows/ci.yml` runs `pnpm test`, requires `fixtures/bad` to fail and `fixtures/good` to pass. Not run on GitHub yet (needs a push to main or a PR); the ESLint 9 job (step 10) is still open.
 
 Fifth pass 2026-12-25: step 1 merged (without the tag). `mac/fix-false-positives` (e13ca90) merged into this branch; the `src/cli.js` conflict kept per-package configs from that branch and `--format text|github|json`, `--version` and unknown-flag checks from this one. `pnpm test` 210/210, `fixtures/bad` exits 1, `fixtures/good` exits 0. Tag `v0.1.1` still needs the owner.
+
+Fifth pass 2026-12-25: step 8 done. Runbook branch (9d0a27a) merged with its `shared-*` tests; stale runbook lines (exit code 2, silent config fallback, no CI, unmerged branches) corrected against the code. The Vue/Svelte gap was already in the README. `pnpm test` 222/222.
