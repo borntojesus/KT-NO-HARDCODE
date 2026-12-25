@@ -14,3 +14,5 @@
 Built 2026-12-25: step 7 (unknown flags rejected, `--version`) and `--format github` annotations (from ideas.md). Steps 3 (partly: warning on stderr) and 4 (anchored ignores) are on this branch; the rest is open.
 
 Third pass 2026-12-25: `--format json` built (ideas.md). Baseline file and autofix remain open; both need a consumer sample or an owner call.
+
+Fourth pass 2026-12-25: step 2 done. `.github/workflows/ci.yml` runs `pnpm test`, requires `fixtures/bad` to fail and `fixtures/good` to pass. Not run on GitHub yet (needs a push to main or a PR); the ESLint 9 job (step 10) is still open.
