@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import picomatch from "picomatch";
 import { ESLint } from "eslint";
@@ -21,7 +21,30 @@ Options: -h, --help; -v, --version; --format text|github|json (github prints ::e
   --strict  exit 1 when .astro scripts/markup are skipped (astro-eslint-parser missing).
 Exit code 0 clean, 1 problems found, 2 usage error or path not found.`;
 
+// Add a file once, by its real path, so a symlink and its target are not
+// linted twice. The path that was found (link or file) is what gets reported.
+function addFile(abs, project) {
+  let real;
+  try {
+    real = realpathSync(abs);
+  } catch {
+    return;
+  }
+  if (project.seen.has(real)) return;
+  project.seen.add(real);
+  project.files.add(abs);
+}
+
 function walk(dir, project) {
+  let real;
+  try {
+    real = realpathSync(dir);
+  } catch {
+    return;
+  }
+  // A symlinked directory that points back up the tree would loop forever.
+  if (project.dirs.has(real)) return;
+  project.dirs.add(real);
   let entries;
   try {
     entries = readdirSync(dir, { withFileTypes: true });
@@ -30,10 +53,22 @@ function walk(dir, project) {
   }
   for (const e of entries) {
     const abs = join(dir, e.name);
-    if (e.isDirectory()) {
+    let isDir = e.isDirectory();
+    let isFile = e.isFile();
+    if (e.isSymbolicLink()) {
+      try {
+        const st = statSync(abs);
+        isDir = st.isDirectory();
+        isFile = st.isFile();
+      } catch {
+        console.error(`no-hardcode: warning: broken symlink skipped: ${relative(process.cwd(), abs) || abs}`);
+        continue;
+      }
+    }
+    if (isDir) {
       if (!project.ignored(`${project.toRel(abs)}/`)) walk(abs, project);
-    } else if (e.isFile()) {
-      project.files.add(abs);
+    } else if (isFile) {
+      addFile(abs, project);
     }
   }
 }
@@ -43,6 +78,8 @@ function createProject(root) {
   return {
     root,
     files: new Set(),
+    seen: new Set(),
+    dirs: new Set(),
     toRel: (abs) => relative(root, abs).split(sep).join("/"),
     ignored: picomatch(ignore, { dot: true }),
     allowed: picomatch(allow, { dot: true }),
@@ -102,7 +139,7 @@ export async function run(argv) {
     if (!projects.has(root)) projects.set(root, createProject(root));
     const project = projects.get(root);
     if (st.isDirectory()) walk(abs, project);
-    else project.files.add(abs);
+    else addFile(abs, project);
   }
 
   const problems = [];

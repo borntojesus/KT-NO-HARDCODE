@@ -109,6 +109,10 @@ Pass `--strict` to make that skip fail the run (exit 1, plus an `::error`
 annotation with `--format github`); `--format json` always reports the count
 as `skipped`. Use it in CI for Astro projects so a missing parser cannot hide
 unchecked markup.
+Symlinked files and directories are followed: each real file is checked once
+(reported under the path that was found first), a directory link that points
+back up the tree is not walked twice, and a broken link prints a warning on
+stderr and is skipped. `ignore`/`allow` globs match the link path.
 Vue and Svelte files only get their `<style>` blocks checked, and `.scss`,
 `.less` and `.mdx` are not picked up.
 
