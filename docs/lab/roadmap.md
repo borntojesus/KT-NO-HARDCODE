@@ -22,3 +22,9 @@ Fifth pass 2026-12-25: step 1 merged (without the tag). `mac/fix-false-positives
 Fifth pass 2026-12-25: step 8 done. Runbook branch (9d0a27a) merged with its `shared-*` tests; stale runbook lines (exit code 2, silent config fallback, no CI, unmerged branches) corrected against the code. The Vue/Svelte gap was already in the README. `pnpm test` 222/222.
 
 Fifth pass 2026-12-25: step 3 done as opt-in. `--strict` exits 1 when `.astro` scripts/markup are skipped (stderr reason, `::error` with `--format github`); `--format json` adds `skipped`. Default exit code unchanged, so no consumer CI changes; making `--strict` the default is still an owner call (F2). `lint:fixtures` now runs with `--strict`. Open: F4, F5, F7, F10/F11 (ESLint 9 job), F14, tag.
+
+Sixth pass 2026-12-25: three audit items closed, none needed an owner call.
+- F14: symlinked files and directories are followed once (real-path guard against loops and double reports, broken links warn on stderr).
+- F5: `createRecommended({ cwd })` / `createAstroConfig({ cwd })` now set ESLint `basePath` to the package root, so a monorepo root config can hold one entry per package. Before, the package's `allow`/`ignore` globs were resolved against the monorepo root and never matched (test proves it on the old code). The import-time `configs.*` stay as they were (named ESM exports cannot be lazy) and are documented as cwd-bound.
+- Step 10, ESLint 9 part (F11): CI matrix `eslint: ["10", "9"]`; locally the full suite passes on ESLint 9.30.0 and 9.39.5. ESLint 9.0 to 9.29 reject `basePath`, so the `cwd` form needs 9.30+ (README says so).
+Open: F4 (spaced `#1234`), F7 (`tenant*`), F10 (peer dependencies, install weight), `--strict` as default (F2), tag `v0.1.1`; the matrix has not run on GitHub yet.

@@ -150,7 +150,11 @@ resolve against its root, and files in other packages are not touched.
 Named exports from `no-hardcode/eslint`: `plugin` (default), `rules`, `configs`,
 `recommended`, `astro`, `createRecommended({ cwd })`, `createAstroConfig({ cwd, parser })`.
 Rule ids: `no-hardcode/no-color-literal`, `no-hardcode/no-arbitrary-tailwind`,
-`no-hardcode/no-raw-font-family`. Built and tested against ESLint 10 flat config; ESLint 9 is not tested.
+`no-hardcode/no-raw-font-family`. Flat config only. Tested on ESLint 10 and 9.39 (CI runs both; locally 238/238 on
+9.30.0 and 9.39.5). ESLint 9.0 to 9.29 load the rules, but
+`createRecommended({ cwd })` and `createAstroConfig({ cwd })` fail there with
+`Unexpected key "basePath"`; use the no-argument configs or upgrade to 9.30+.
+The CLI ships its own ESLint 10 and does not use the project's.
 
 ### stylelint, `.stylelintrc.json`
 

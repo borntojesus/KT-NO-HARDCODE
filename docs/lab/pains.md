@@ -7,4 +7,4 @@
 | Token files must hold literals | Per-file disables | `allow` / `ignore` in `package.json`, default token globs |
 | Lint is too strict on valid token maths | Disable comments | `isTokenOnlyValue` accepts `var()`, `calc`, `clamp` |
 
-Open pains of the tool itself (from the audit): silent skips (F2, F3), false positives on `#1234` in copy (F4), no CI (F1).
+Open pains of the tool itself (from the audit): false positives on `#1234` in copy (F4), the broad `tenant*` allow glob (F7). Fixed since: CI (F1), skipped `.astro` (F2, opt-in `--strict`), deep ignores (F3), monorepo configs (F5), symlinks (F14).

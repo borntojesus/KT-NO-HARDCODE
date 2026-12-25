@@ -152,3 +152,13 @@ Checked: merged `origin/mac/offload-fix25-kt-no-hardcode-041551` (clean), reread
 - Built: `--format json` (single JSON document with per-rule counts) with test, README and ideas.md updated (third-pass commit, see git log).
 - Still unproven: ESLint 9 compatibility, GitHub rendering of annotations on a real PR, install weight (F10).
 - Needs the owner: unchanged from the second pass (F1 CI, F2 exit code for skipped `.astro`, F4, F7, F10, F14, tag `v0.1.1`).
+
+## Sixth pass 2026-12-25
+
+Checks run: `pnpm install --frozen-lockfile`, `pnpm test` 229/229 before, 239/239 after; `fixtures/bad` exits 1, `fixtures/good --strict` exits 0. In a scratch copy with ESLint swapped: 9.39.5 and 9.30.0 238/238, 9.29.0 219/238 (all failures are `Unexpected key "basePath"`).
+
+- F14 fixed: CLI follows symlinks, each real file once, no loop on a link to an ancestor, broken links warn (`test/cli-symlinks.test.js`).
+- F5 fixed for the supported path: `cwd` scopes the config with `basePath`; `test/eslint-monorepo.test.js` fails 3/3 on the previous code and passes after. `configs.*` remain built at import from `process.cwd()`, documented.
+- F11 closed: ESLint 9 job in the CI matrix, README states tested versions and the 9.30 floor for `cwd`.
+- Not verified: the CI matrix on GitHub (no push to main or PR from here); editors (VS Code ESLint) with the monorepo config.
+- Needs the owner: F4, F7, F10, `--strict` default, tag `v0.1.1`. Note: a consumer on ESLint 9.0 to 9.29 that already passes `cwd` would now get a config error (unknown if any exists).

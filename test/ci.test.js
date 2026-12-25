@@ -17,3 +17,9 @@ test("CI uses the Node range declared in package.json engines", () => {
   const node = Number(ci.match(/node-version:\s*(\d+)/)[1]);
   assert.ok(node >= min);
 });
+
+test("CI runs the suite against ESLint 9 as well as 10", () => {
+  assert.match(ci, /eslint: \["10", "9"\]/);
+  assert.match(ci, /pnpm add "eslint@\^\$\{\{ matrix\.eslint \}\}\.30"/);
+  assert.match(ci, /if: matrix\.eslint != '10'/);
+});
