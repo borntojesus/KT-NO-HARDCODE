@@ -90,9 +90,16 @@ finding. GitHub Actions step:
 - run: pnpm exec no-hardcode
 ```
 
-Always skipped: `node_modules`, `.next`, `dist`, `build`, `out`,
-`storybook-static`, `public`, `.astro`, `coverage`, `.turbo`, `.vercel`,
-`.netlify`, lockfiles.
+Always skipped: `node_modules`, `.next`, `dist`, `storybook-static`, `.astro`,
+`coverage`, `.turbo`, `.vercel`, `.netlify`, lockfiles. `build`, `out` and
+`public` are skipped only at the package root (and in `apps/*`, `packages/*`),
+so source folders such as `src/components/build` are still checked.
+
+Exit codes: 0 clean, 1 problems found, 2 usage error or path not found.
+Without `astro-eslint-parser` the script and markup of `.astro` files are
+skipped (warning on stderr, exit code unchanged); `<style>` blocks are still checked.
+Vue and Svelte files only get their `<style>` blocks checked, and `.scss`,
+`.less` and `.mdx` are not picked up.
 
 ### ESLint (editor feedback), `eslint.config.mjs`
 

@@ -16,10 +16,11 @@ export const DEFAULT_IGNORE = [
   "**/.git/**",
   "**/.next/**",
   "**/dist/**",
-  "**/build/**",
-  "**/out/**",
   "**/storybook-static/**",
-  "**/public/**",
+  // build output names are also common source folder names (src/components/build),
+  // so they only match at the package root, or one level into apps/* and packages/*
+  "{build,out,public}/**",
+  "{apps,packages}/*/{build,out,public}/**",
   "**/.astro/**",
   "**/coverage/**",
   "**/.turbo/**",
@@ -53,16 +54,21 @@ export function loadProjectConfig(start = process.cwd()) {
     try {
       const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
       if (pkg && typeof pkg.noHardcode === "object" && pkg.noHardcode) user = pkg.noHardcode;
-    } catch {
-      // unreadable package.json: fall back to defaults
+    } catch (err) {
+      console.error(`no-hardcode: cannot read ${join(root, "package.json")} (${err.message}); using defaults.`);
     }
   }
-  const list = (v) => (Array.isArray(v) ? v.filter((x) => typeof x === "string") : []);
+  const list = (v, key) => {
+    if (v !== undefined && !Array.isArray(v)) {
+      console.error(`no-hardcode: "noHardcode.${key}" in package.json must be an array of globs; ignored.`);
+    }
+    return Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+  };
   return {
     root: root ?? resolve(start),
-    allow: [...DEFAULT_ALLOW, ...list(user.allow)],
-    ignore: [...DEFAULT_IGNORE, ...list(user.ignore)],
-    userAllow: list(user.allow),
-    userIgnore: list(user.ignore),
+    allow: [...DEFAULT_ALLOW, ...list(user.allow, "allow")],
+    ignore: [...DEFAULT_IGNORE, ...list(user.ignore, "ignore")],
+    userAllow: list(user.allow, "allow"),
+    userIgnore: list(user.ignore, "ignore"),
   };
 }

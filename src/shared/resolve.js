@@ -32,7 +32,8 @@ export async function importFromProject(name, cwd = process.cwd()) {
         const pkg = JSON.parse(readFileSync(pkgJson, "utf8"));
         const mod = await import(pathToFileURL(join(pkgDir, entryOf(pkg))).href);
         return mod;
-      } catch {
+      } catch (err) {
+        console.error(`no-hardcode: cannot load ${name}: ${err.message}`);
         return null;
       }
     }

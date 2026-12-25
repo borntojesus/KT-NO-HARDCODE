@@ -1,4 +1,4 @@
-import { readdirSync, statSync } from "node:fs";
+import { readFileSync, readdirSync, statSync } from "node:fs";
 import { extname, join, relative, resolve, sep } from "node:path";
 import picomatch from "picomatch";
 import { ESLint } from "eslint";
@@ -17,7 +17,8 @@ const HELP = `Usage: no-hardcode [paths...]
 Checks that components use design tokens only: no colour literals, no
 arbitrary Tailwind values, no raw font families. Default path is ".".
 Reads "noHardcode": { "allow": [...], "ignore": [...] } from the nearest package.json.
-Exit code 1 when anything is found.`;
+Options: -h, --help; -v, --version.
+Exit code 0 clean, 1 problems found, 2 usage error or path not found.`;
 
 function walk(dir, root, isIgnored, out) {
   let entries;
@@ -43,7 +44,16 @@ export async function run(argv) {
     console.log(HELP);
     return 0;
   }
-  const targets = argv.filter((a) => !a.startsWith("-"));
+  if (argv.includes("-v") || argv.includes("--version")) {
+    console.log(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version);
+    return 0;
+  }
+  const unknown = argv.filter((a) => a.startsWith("-"));
+  if (unknown.length) {
+    console.error(`no-hardcode: unknown option: ${unknown.join(" ")}\n\n${HELP}`);
+    return 2;
+  }
+  const targets = [...argv];
   if (targets.length === 0) targets.push(".");
   const cwd = process.cwd();
   const project = loadProjectConfig(resolve(cwd, targets[0]));
@@ -87,8 +97,8 @@ export async function run(argv) {
   // ESLint: only our rules, the project's eslint.config is not loaded.
   const astroParser = astro.length ? await resolveAstroParser(root) : null;
   if (astro.length && !astroParser) {
-    console.log(
-      `no-hardcode: ${astro.length} .astro file(s): scripts/markup skipped (install astro-eslint-parser to lint them); <style> blocks are still checked.`,
+    console.error(
+      `no-hardcode: warning: ${astro.length} .astro file(s): scripts/markup skipped (install astro-eslint-parser to lint them); <style> blocks are still checked.`,
     );
   }
   const eslintFiles = astroParser ? [...js, ...astro] : js;

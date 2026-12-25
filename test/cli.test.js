@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const bin = join(root, "bin/no-hardcode.js");
@@ -36,5 +38,31 @@ describe("cli", () => {
     const r = run("--help");
     assert.equal(r.status, 0);
     assert.match(r.stdout, /Usage: no-hardcode/);
+  });
+
+  it("rejects unknown flags with exit code 2 and prints the version", () => {
+    assert.equal(run("--bogus").status, 2);
+    assert.match(run("--version").stdout, /^\d+\.\d+\.\d+/);
+  });
+
+  it("exits 2 for a missing path", () => {
+    assert.equal(run("fixtures/nope").status, 2);
+  });
+
+  it("checks source folders named build/out/public below the root", () => {
+    const dir = mkdtempSync(join(tmpdir(), "nh-"));
+    try {
+      writeFileSync(join(dir, "package.json"), "{}");
+      mkdirSync(join(dir, "src/build"), { recursive: true });
+      writeFileSync(join(dir, "src/build/Bad.tsx"), 'export const a = "#ff0000";\n');
+      mkdirSync(join(dir, "build"));
+      writeFileSync(join(dir, "build/out.js"), 'export const a = "#ff0000";\n');
+      const r = spawnSync(process.execPath, [bin, dir], { encoding: "utf8" });
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.match(r.stdout, /src\/build\/Bad\.tsx/);
+      assert.doesNotMatch(r.stdout, /build\/out\.js/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
