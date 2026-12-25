@@ -113,3 +113,25 @@ Evidence: `src/cli.js:35` uses `Dirent.isFile()`, which is false for symbolic li
 - GitHub tag protection and repo settings: needs the GitHub UI or API.
 - Authentication, authorisation, retries, observability, data migrations, root-path UI, live site: not applicable, there is no service, so no requests were made.
 - Real install size and TypeScript clashes (F10): not measured.
+
+## Fixes 2026-12-25
+
+Checks run locally: `pnpm test` 140/140 green, `pnpm lint:fixtures` ok. No failing check before the change.
+
+Fixed (59f2847):
+- F3: `build`, `out`, `public` ignores anchored to the package root (and `apps/*`, `packages/*`); `src/**/build` is linted again; test and README added.
+- F2 (partial): the skipped-`.astro` notice goes to stderr as a warning; resolve errors are now logged instead of swallowed. Exit code unchanged.
+- F6: invalid `package.json` and non-array `allow`/`ignore` print a warning on stderr.
+- F9: unknown flags exit 2 with usage; `--version` added; tests for exit code 2.
+- F12 (partial): tests for exit 2, unknown flag, nested `build/`.
+- F13: exit codes and the Vue/Svelte/scss/mdx gap documented in README and `--help`.
+- F8: gap documented only (no new parser support).
+
+Rejected: none, all findings were real. F5, F10, F11, F14 not changed (design or measurement needed, low impact).
+
+Needs the owner:
+- F1: CI workflow (runner choice, `self-hosted homelab` vs GitHub-hosted).
+- F2: exit non-zero when `.astro` is skipped (changes CI results for consumers).
+- F4: how to treat `#1234` in prose (changes which strings fail).
+- F7: narrowing the `tenant*` allow glob (needs real file names from consumers).
+- Release `v0.1.1` tag and merging the other branches.
