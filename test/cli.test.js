@@ -8,7 +8,8 @@ import { join } from "node:path";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const bin = join(root, "bin/no-hardcode.js");
-const run = (...args) => spawnSync(process.execPath, [bin, ...args], { cwd: root, encoding: "utf8" });
+const run = (...args) =>
+  spawnSync(process.execPath, [bin, ...args], { cwd: root, encoding: "utf8" });
 
 function tempFixture(t) {
   const dir = mkdtempSync(join(tmpdir(), "nh-cli-"));
@@ -20,12 +21,21 @@ describe("cli", () => {
   it("fails on the bad fixture with file:line messages", () => {
     const r = run("fixtures/bad");
     assert.equal(r.status, 1, r.stdout + r.stderr);
-    assert.match(r.stdout, /Card\.tsx:\d+:\d+ .*no-hardcode\/no-arbitrary-tailwind/);
+    assert.match(
+      r.stdout,
+      /Card\.tsx:\d+:\d+ .*no-hardcode\/no-arbitrary-tailwind/,
+    );
     assert.match(r.stdout, /Card\.tsx:\d+:\d+ .*no-hardcode\/no-color-literal/);
-    assert.match(r.stdout, /Card\.tsx:\d+:\d+ .*no-hardcode\/no-raw-font-family/);
+    assert.match(
+      r.stdout,
+      /Card\.tsx:\d+:\d+ .*no-hardcode\/no-raw-font-family/,
+    );
     assert.match(r.stdout, /card\.css:\d+:\d+ .*color-no-hex/);
     assert.match(r.stdout, /card\.css:\d+:\d+ .*color-named/);
-    assert.match(r.stdout, /Hero\.astro:\d+:\d+ .*no-hardcode\/no-arbitrary-tailwind/);
+    assert.match(
+      r.stdout,
+      /Hero\.astro:\d+:\d+ .*no-hardcode\/no-arbitrary-tailwind/,
+    );
     assert.match(r.stdout, /Hero\.astro:\d+:\d+ .*function-disallowed-list/);
   });
 
@@ -41,7 +51,10 @@ describe("cli", () => {
   });
 
   it("skips explicitly named build output and ignored files", () => {
-    const r = run("fixtures/good/public/bundle.js", "fixtures/good/src/generated/palette.ts");
+    const r = run(
+      "fixtures/good/public/bundle.js",
+      "fixtures/good/src/generated/palette.ts",
+    );
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /ok, 0 file\(s\) checked/);
   });
@@ -65,7 +78,10 @@ describe("cli", () => {
   });
 
   it("uses the second project's allow list for CSS", () => {
-    const r = run("fixtures/bad/src/components/cn.ts", "fixtures/good/src/app/globals.css");
+    const r = run(
+      "fixtures/bad/src/components/cn.ts",
+      "fixtures/good/src/app/globals.css",
+    );
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /ok, 1 file\(s\) checked/);
   });
@@ -77,7 +93,10 @@ describe("cli", () => {
   });
 
   it("checks each file once for overlapping targets", () => {
-    const r = run("fixtures/good/src/components/Card.tsx", "fixtures/good/src/components/./Card.tsx");
+    const r = run(
+      "fixtures/good/src/components/Card.tsx",
+      "fixtures/good/src/components/./Card.tsx",
+    );
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /ok, 1 file\(s\) checked/);
   });
@@ -85,7 +104,10 @@ describe("cli", () => {
   it("does not prune a directory when only its file named x is ignored", (t) => {
     const dir = tempFixture(t);
     mkdirSync(join(dir, "src"));
-    writeFileSync(join(dir, "package.json"), JSON.stringify({ noHardcode: { ignore: ["src/x"] } }));
+    writeFileSync(
+      join(dir, "package.json"),
+      JSON.stringify({ noHardcode: { ignore: ["src/x"] } }),
+    );
     writeFileSync(join(dir, "src/card.css"), ".card { color: #fff; }");
     const r = run(dir);
     assert.equal(r.status, 1, r.stdout + r.stderr);
@@ -121,7 +143,10 @@ describe("cli", () => {
     try {
       writeFileSync(join(dir, "package.json"), "{}");
       mkdirSync(join(dir, "src/build"), { recursive: true });
-      writeFileSync(join(dir, "src/build/Bad.tsx"), 'export const a = "#ff0000";\n');
+      writeFileSync(
+        join(dir, "src/build/Bad.tsx"),
+        'export const a = "#ff0000";\n',
+      );
       mkdirSync(join(dir, "build"));
       writeFileSync(join(dir, "build/out.js"), 'export const a = "#ff0000";\n');
       const r = spawnSync(process.execPath, [bin, dir], { encoding: "utf8" });
@@ -136,7 +161,10 @@ describe("cli", () => {
   it("prints GitHub annotations with --format github", () => {
     const r = run("--format", "github", "fixtures/bad");
     assert.equal(r.status, 1);
-    assert.match(r.stdout, /^::error file=fixtures\/bad\/[^,]+,line=\d+,col=\d+,title=/m);
+    assert.match(
+      r.stdout,
+      /^::error file=fixtures\/bad\/[^,]+,line=\d+,col=\d+,title=/m,
+    );
     assert.equal(run("--format=github", "fixtures/good").status, 0);
     assert.equal(run("--format", "xml", "fixtures/good").status, 2);
     assert.equal(run("--format").status, 2);
@@ -148,7 +176,10 @@ describe("cli", () => {
     const doc = JSON.parse(bad.stdout);
     assert.equal(doc.total, doc.problems.length);
     assert.ok(doc.total > 0 && doc.checked > 0);
-    assert.equal(Object.values(doc.counts).reduce((a, b) => a + b, 0), doc.total);
+    assert.equal(
+      Object.values(doc.counts).reduce((a, b) => a + b, 0),
+      doc.total,
+    );
     assert.ok(doc.counts["color-no-hex"] > 0);
     assert.match(doc.problems[0].file, /^fixtures\/bad\//);
     const good = run("--format=json", "fixtures/good");
@@ -162,8 +193,14 @@ describe("cli", () => {
       writeFileSync(join(dir, "package.json"), "{}");
       mkdirSync(join(dir, "apps/web/build"), { recursive: true });
       mkdirSync(join(dir, "apps/web/src/build"), { recursive: true });
-      writeFileSync(join(dir, "apps/web/build/o.js"), 'export const a = "#ff0000";\n');
-      writeFileSync(join(dir, "apps/web/src/build/B.js"), 'export const a = "#ff0000";\n');
+      writeFileSync(
+        join(dir, "apps/web/build/o.js"),
+        'export const a = "#ff0000";\n',
+      );
+      writeFileSync(
+        join(dir, "apps/web/src/build/B.js"),
+        'export const a = "#ff0000";\n',
+      );
       const r = spawnSync(process.execPath, [bin, dir], { encoding: "utf8" });
       assert.equal(r.status, 1);
       assert.match(r.stdout, /src\/build\/B\.js/);
@@ -176,7 +213,10 @@ describe("cli", () => {
   it("warns on stderr when noHardcode.allow is not an array", () => {
     const dir = mkdtempSync(join(tmpdir(), "nh-"));
     try {
-      writeFileSync(join(dir, "package.json"), JSON.stringify({ noHardcode: { allow: "src/x" } }));
+      writeFileSync(
+        join(dir, "package.json"),
+        JSON.stringify({ noHardcode: { allow: "src/x" } }),
+      );
       const r = spawnSync(process.execPath, [bin, dir], { encoding: "utf8" });
       assert.match(r.stderr, /noHardcode\.allow/);
     } finally {
@@ -192,7 +232,11 @@ describe("cli", () => {
       writeFileSync(join(dir, "Page.astro"), '<div class="p-4">hi</div>\n');
       return dir;
     }
-    const runIn = (dir, ...args) => spawnSync(process.execPath, [bin, ...args], { cwd: dir, encoding: "utf8" });
+    const runIn = (dir, ...args) =>
+      spawnSync(process.execPath, [bin, ...args], {
+        cwd: dir,
+        encoding: "utf8",
+      });
 
     it("warns but exits 0 without --strict", (t) => {
       const r = runIn(astroProject(t));
@@ -222,7 +266,31 @@ describe("cli", () => {
     it("prints a GitHub annotation with --strict --format github", (t) => {
       const r = runIn(astroProject(t), "--strict", "--format=github");
       assert.equal(r.status, 1, r.stdout + r.stderr);
-      assert.match(r.stdout, /^::error title=no-hardcode --strict::1 \.astro file\(s\)/m);
+      assert.match(
+        r.stdout,
+        /^::error title=no-hardcode --strict::1 \.astro file\(s\)/m,
+      );
+    });
+
+    it("counts a parser that fails to load as skipped under --strict", (t) => {
+      const dir = astroProject(t);
+      const pkg = join(dir, "node_modules", "astro-eslint-parser");
+      mkdirSync(pkg, { recursive: true });
+      writeFileSync(
+        join(pkg, "package.json"),
+        '{"name":"astro-eslint-parser","main":"x.js"}',
+      );
+      writeFileSync(join(pkg, "x.js"), 'throw new Error("broken parser");\n');
+      const r = runIn(dir, "--strict", "--format", "json");
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.equal(JSON.parse(r.stdout).skipped, 1);
+      assert.match(r.stderr, /cannot load astro-eslint-parser: broken parser/);
+    });
+
+    it("rejects --strict as a --format value", (t) => {
+      const r = runIn(astroProject(t), "--format", "--strict");
+      assert.equal(r.status, 2, r.stdout + r.stderr);
+      assert.match(r.stderr, /unknown format: --strict/);
     });
 
     it("passes --strict when the parser is installed (fixtures)", () => {
