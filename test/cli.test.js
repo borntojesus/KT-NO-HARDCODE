@@ -65,4 +65,41 @@ describe("cli", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("prints GitHub annotations with --format github", () => {
+    const r = run("--format", "github", "fixtures/bad");
+    assert.equal(r.status, 1);
+    assert.match(r.stdout, /^::error file=fixtures\/bad\/[^,]+,line=\d+,col=\d+,title=/m);
+    assert.equal(run("--format=github", "fixtures/good").status, 0);
+    assert.equal(run("--format", "json", "fixtures/good").status, 2);
+    assert.equal(run("--format").status, 2);
+  });
+
+  it("anchors apps/*/build but lints apps/*/src/build", () => {
+    const dir = mkdtempSync(join(tmpdir(), "nh-"));
+    try {
+      writeFileSync(join(dir, "package.json"), "{}");
+      mkdirSync(join(dir, "apps/web/build"), { recursive: true });
+      mkdirSync(join(dir, "apps/web/src/build"), { recursive: true });
+      writeFileSync(join(dir, "apps/web/build/o.js"), 'export const a = "#ff0000";\n');
+      writeFileSync(join(dir, "apps/web/src/build/B.js"), 'export const a = "#ff0000";\n');
+      const r = spawnSync(process.execPath, [bin, dir], { encoding: "utf8" });
+      assert.equal(r.status, 1);
+      assert.match(r.stdout, /src\/build\/B\.js/);
+      assert.doesNotMatch(r.stdout, /web\/build\/o\.js/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("warns on stderr when noHardcode.allow is not an array", () => {
+    const dir = mkdtempSync(join(tmpdir(), "nh-"));
+    try {
+      writeFileSync(join(dir, "package.json"), JSON.stringify({ noHardcode: { allow: "src/x" } }));
+      const r = spawnSync(process.execPath, [bin, dir], { encoding: "utf8" });
+      assert.match(r.stderr, /noHardcode\.allow/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });

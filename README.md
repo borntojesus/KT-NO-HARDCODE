@@ -95,6 +95,9 @@ Always skipped: `node_modules`, `.next`, `dist`, `storybook-static`, `.astro`,
 `public` are skipped only at the package root (and in `apps/*`, `packages/*`),
 so source folders such as `src/components/build` are still checked.
 
+`--format github` prints each finding as a `::error file=...,line=...` annotation
+so it shows on the pull request diff.
+
 Exit codes: 0 clean, 1 problems found, 2 usage error or path not found.
 Without `astro-eslint-parser` the script and markup of `.astro` files are
 skipped (warning on stderr, exit code unchanged); `<style>` blocks are still checked.
@@ -116,7 +119,7 @@ export default [
 Named exports from `no-hardcode/eslint`: `plugin` (default), `rules`, `configs`,
 `recommended`, `astro`, `createRecommended({ cwd })`, `createAstroConfig({ cwd, parser })`.
 Rule ids: `no-hardcode/no-color-literal`, `no-hardcode/no-arbitrary-tailwind`,
-`no-hardcode/no-raw-font-family`. Works with ESLint 9 and 10 flat config.
+`no-hardcode/no-raw-font-family`. Built and tested against ESLint 10 flat config; ESLint 9 is not tested.
 
 ### stylelint, `.stylelintrc.json`
 

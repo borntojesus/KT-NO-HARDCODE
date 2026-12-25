@@ -135,3 +135,12 @@ Needs the owner:
 - F4: how to treat `#1234` in prose (changes which strings fail).
 - F7: narrowing the `tenant*` allow glob (needs real file names from consumers).
 - Release `v0.1.1` tag and merging the other branches.
+
+## Second pass 2026-12-25
+
+Checked: merged `origin/mac/offload-fix25-kt-no-hardcode-041551` (clean), reread the diff, ran `pnpm install --frozen-lockfile`, `pnpm test` (140/140 before, 143/143 after), `pnpm lint:fixtures` behaviour (bad exits 1, good exits 0). The "140/140 green" claim in "Fixes" is confirmed; no regressions or wrong facts found, nothing reverted.
+
+- Corrected: README claim "Works with ESLint 9 and 10" was untested (F11); now says ESLint 10 tested, 9 not (commit see git log, `fix(docs)` in this pass).
+- Finished: tests for `apps/*/build` vs `apps/*/src/build` and the non-array `allow` warning (F12 partial).
+- Built: `--format github` (`::error` annotations), from `docs/lab/ideas.md`, with tests and README (roadmap line added).
+- Needs the owner: F1 CI runner, F2 non-zero exit for skipped `.astro`, F4 spaced `#1234`, F7 `tenant*` glob, F10 peers, F14 symlinks (unmeasured), tag `v0.1.1`.

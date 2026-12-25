@@ -10,3 +10,5 @@
 8. Merge the runbook branch and write the Vue/Svelte gap into the README (F8, F13).
 9. Narrow `tenant*` default allow after checking real consumer names (F7).
 10. Measure consumer install weight, decide on peer dependencies (F10), and add an ESLint 9 CI job (F11).
+
+Built 2026-12-25: step 7 (unknown flags rejected, `--version`) and `--format github` annotations (from ideas.md). Steps 3 (partly: warning on stderr) and 4 (anchored ignores) are on this branch; the rest is open.

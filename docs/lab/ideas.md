@@ -2,7 +2,7 @@
 
 | Idea | Cheap test |
 | --- | --- |
-| `--format github` printing `::error file=...` annotations | Run on `fixtures/bad` in a throwaway workflow, check annotations show in the PR |
+| ~~`--format github`~~ built 2026-12-25 | n/a |
 | `--format json` for dashboards | Pipe output through `jq`, count findings per rule on one consumer |
 | Per-rule counts and a "disables used" count to track escape hatches | grep `eslint-disable no-hardcode` across consumers (assumption: few) |
 | Autofix for the safe cases (`#fff` equal to a known token value) | Hand-map 10 literals from one consumer, see how many resolve |

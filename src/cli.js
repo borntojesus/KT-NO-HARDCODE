@@ -17,7 +17,7 @@ const HELP = `Usage: no-hardcode [paths...]
 Checks that components use design tokens only: no colour literals, no
 arbitrary Tailwind values, no raw font families. Default path is ".".
 Reads "noHardcode": { "allow": [...], "ignore": [...] } from the nearest package.json.
-Options: -h, --help; -v, --version.
+Options: -h, --help; -v, --version; --format text|github (github prints ::error annotations).
 Exit code 0 clean, 1 problems found, 2 usage error or path not found.`;
 
 function walk(dir, root, isIgnored, out) {
@@ -48,12 +48,24 @@ export async function run(argv) {
     console.log(JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")).version);
     return 0;
   }
-  const unknown = argv.filter((a) => a.startsWith("-"));
+  let format = "text";
+  const args = [];
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === "--format" || a.startsWith("--format=")) {
+      format = a === "--format" ? (argv[++i] ?? "") : a.slice("--format=".length);
+    } else args.push(a);
+  }
+  if (format !== "text" && format !== "github") {
+    console.error(`no-hardcode: unknown format: ${format || "(missing)"} (use text or github)\n\n${HELP}`);
+    return 2;
+  }
+  const unknown = args.filter((a) => a.startsWith("-"));
   if (unknown.length) {
     console.error(`no-hardcode: unknown option: ${unknown.join(" ")}\n\n${HELP}`);
     return 2;
   }
-  const targets = [...argv];
+  const targets = [...args];
   if (targets.length === 0) targets.push(".");
   const cwd = process.cwd();
   const project = loadProjectConfig(resolve(cwd, targets[0]));
@@ -159,7 +171,13 @@ export async function run(argv) {
 
   problems.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.column - b.column);
   for (const p of problems) {
-    console.log(`${relative(cwd, p.file) || p.file}:${p.line}:${p.column}  ${p.message}  [${p.rule}]`);
+    const rel = relative(cwd, p.file) || p.file;
+    if (format === "github") {
+      // GitHub Actions annotation; escape per the workflow-command rules
+      const esc = (v) => String(v).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
+      const escProp = (v) => esc(v).replace(/:/g, "%3A").replace(/,/g, "%2C");
+      console.log(`::error file=${escProp(rel)},line=${p.line},col=${p.column},title=${escProp(p.rule)}::${esc(p.message)}`);
+    } else console.log(`${rel}:${p.line}:${p.column}  ${p.message}  [${p.rule}]`);
   }
   const checked = js.length + css.length + (astroParser ? astro.length : 0);
   if (problems.length) {
