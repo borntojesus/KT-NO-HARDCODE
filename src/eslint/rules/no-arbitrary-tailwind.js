@@ -1,5 +1,5 @@
 import { findArbitraryClasses } from "../../shared/tailwind.js";
-import { stringVisitor } from "../strings.js";
+import { locInString, stringVisitor } from "../strings.js";
 
 /** @type {import("eslint").Rule.RuleModule} */
 export default {
@@ -25,6 +25,7 @@ export default {
         const prefix = hit.utility.split("-[", 1)[0];
         context.report({
           node,
+          loc: locInString(context.sourceCode, node, text, hit.index, hit.token.length),
           messageId: hit.kind,
           data: { token: hit.token, prefix: prefix || "utility" },
         });

@@ -1,5 +1,5 @@
 import { findColorLiterals } from "../../shared/colors.js";
-import { stringVisitor } from "../strings.js";
+import { locInString, stringVisitor } from "../strings.js";
 
 /** @type {import("eslint").Rule.RuleModule} */
 export default {
@@ -21,7 +21,12 @@ export default {
       for (const hit of findColorLiterals(text)) {
         if (seen.has(hit.text)) continue;
         seen.add(hit.text);
-        context.report({ node, messageId: "color", data: { text: hit.text } });
+        context.report({
+          node,
+          loc: locInString(context.sourceCode, node, text, hit.index, hit.length ?? hit.text.length),
+          messageId: "color",
+          data: { text: hit.text },
+        });
       }
     });
   },

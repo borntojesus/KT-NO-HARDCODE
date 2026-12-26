@@ -107,3 +107,21 @@ export function stringVisitor(check) {
     },
   };
 }
+
+/**
+ * Location of `length` characters at `index` of a string node's value, so a
+ * report points at the literal or class itself, not at the start of a long
+ * className. Falls back to the whole node when the source differs from the
+ * value (escapes such as `#` or `&amp;`), where offsets cannot be mapped.
+ */
+export function locInString(sourceCode, node, value, index, length) {
+  const [start, end] = node.range ?? [];
+  if (start === undefined) return node.loc;
+  const text = sourceCode.text.slice(start, end);
+  // The value starts right after its opening quote, backtick or `}` (or at
+  // once, for an unquoted attribute); anywhere else means escapes moved it.
+  const at = text.indexOf(value);
+  if (at < 0 || at > 1) return node.loc;
+  const from = start + at + index;
+  return { start: sourceCode.getLocFromIndex(from), end: sourceCode.getLocFromIndex(from + length) };
+}

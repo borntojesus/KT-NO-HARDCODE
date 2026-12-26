@@ -31,7 +31,7 @@ export function findColorLiterals(str) {
       value.replace(/url\([^)]*\)|(?<!\\)_/gi, (part) => (part === "_" ? " " : part)),
     );
   }
-  for (const m of str.matchAll(HEX_RE)) out.push({ index: m.index, text: m[0] });
-  for (const m of str.matchAll(FN_RE)) out.push({ index: m.index, text: `${m[1]}()` });
+  for (const m of str.matchAll(HEX_RE)) out.push({ index: m.index, text: m[0], length: m[0].length });
+  for (const m of str.matchAll(FN_RE)) out.push({ index: m.index, text: `${m[1]}()`, length: m[0].length });
   return out.sort((a, b) => a.index - b.index);
 }

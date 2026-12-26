@@ -85,7 +85,9 @@ pnpm exec no-hardcode src app    # or specific paths
 
 It runs only these rules, independent of the project's own `eslint.config` and
 stylelint config, prints `file:line:col message [rule]` and exits 1 on any
-finding. GitHub Actions step:
+finding. The column is the literal or class itself (`p-[13px]` inside a long
+`className`), not the start of the string; a string whose source holds escapes
+(`\u0023`, `&amp;`) is reported at its start. GitHub Actions step:
 
 ```yaml
 - run: pnpm exec no-hardcode
