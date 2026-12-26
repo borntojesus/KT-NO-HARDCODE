@@ -1,5 +1,48 @@
 # Merge review 2026-12-25
 
+## Eighth review: `origin/mac/offload-r15-kt-no-hardcode-150003` (505fa08)
+
+Independent review on `mac/offload-vr15-kt-no-hardcode-150448` (2026-12-26). Focus: the last unit of work,
+5aa07fb (`test/cli-source-errors.test.js`) and 505fa08 (`test/consumer-configs.test.js`). Only test files changed.
+The author's claims hold: an unparseable JS/TS or CSS file fails the run (`parse-error` / `CssSyntaxError`, exit 1),
+our own disable comments work while comments about other plugins do not produce findings, and the README consumer
+setup (`eslint.config.mjs` with `configs.recommended`, `.stylelintrc.json` extending `no-hardcode/stylelint`)
+respects `noHardcode.allow` and the default token folders.
+
+### Verdict
+
+MERGE: yes. No code defects found, so no code changed on this branch; only this document was updated.
+
+### Checked by running
+
+- `pnpm install --frozen-lockfile`, `pnpm test`: 277/277 on 505fa08.
+- `node --check` on every `src/`, `bin/` and `test/` file: clean. No type check, lint script or build exist (plain ESM).
+- `--strict fixtures/good` exits 0, `fixtures/bad` exits 1. `git merge-tree` against `origin/main`: clean.
+  505fa08 contains `mac/offload-vr14-kt-no-hardcode-130835` (with the 5817354 fix).
+- Mutation check, so the new tests are not vacuous (each change turned exactly one test red, then reverted):
+  removing `noHardcode.allow` from the consumer, moving the token file out of `tokens/`, dropping our
+  `eslint-disable-next-line`, and making the broken CSS valid.
+- By hand in a temporary project: parse errors in `.mjs`, `.cjs`, a BOM-prefixed `.ts`, and an unclosed rule in an
+  `.html` `<style>` block are all reported and fail the run. A broken `.scss` file and a broken Vue `<template>` are
+  not reported, which matches the README (`.scss` is not linted, Vue gets only `<style>` checked).
+
+### Nits (not blocking)
+
+- The consumer test links the repo into `node_modules` with a symlink, so it would need a junction or admin rights
+  on Windows. CI is Linux.
+- The stylelint consumer test reads JSON from `stderr || stdout`, which tolerates either stream across stylelint majors.
+
+### Not verified
+
+- CI on GitHub (not rerun). Windows. A broken `.astro` frontmatter with the parser installed (the parser is not
+  installed in the temporary project, so the CLI skipped the script and said so).
+
+### Merge order
+
+1. `mac/offload-vr15-kt-no-hardcode-150448` into `main` (contains r15 505fa08, vr14, r14 and all earlier branches).
+   Do not merge older branches separately.
+2. Bump `version` (0.2.0 suggested, as in the seventh review), tag, push the tag. The owner does this; a tag is never moved.
+
 ## Seventh review: `origin/mac/offload-r14-kt-no-hardcode-130549` (67ba6c3)
 
 Independent review on `mac/offload-vr14-kt-no-hardcode-130835` (2026-12-26). Focus: the last unit of work,
