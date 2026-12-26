@@ -1,5 +1,54 @@
 # Merge review 2026-12-25
 
+## Sixth review: `origin/mac/offload-r13-kt-no-hardcode-115036` (70f8592)
+
+Independent review on `mac/offload-vr13-kt-no-hardcode-115540` (2026-12-26). Focus: the last unit of work,
+a5fa385 (stylelint default token globs anchored to the project root) and 70f8592 (nested package `noHardcode`
+from a monorepo root, one report per file across packages). Both author claims hold: the `tokens/app` and
+nested `allow` cases reproduce on main and are fixed.
+
+### Verdict
+
+MERGE: yes, with the two fixes from this branch. Without them: no, because a5fa385 makes the shareable stylelint
+config lint token files in any project whose path contains a glob character, and 70f8592 lets a second named
+path undo the root's `ignore`.
+
+### Defects found and fixed
+
+- a5fa385 joined the raw project root into every `ignoreFiles` glob. A checkout at `.../my[app] (old)/` turned
+  the root into a glob class and group, so `src/tokens/t.css` and user `allow` files were linted by stylelint
+  (`color-no-hex`) when the config is used directly (`extends: "no-hardcode/stylelint"`). Main ignored them.
+  The CLI was not affected (it filters first). Backslash escaping does not work: stylelint turns `\` into `/`
+  before micromatch. Fix: metacharacters in the root are escaped as one-character classes (`[(]`).
+  Test: "skips token files of a project whose path has glob characters", fails on 70f8592.
+- 70f8592 gave each named target only its own package chain. With root `ignore: ["packages/*/src/gen/*.ts"]`,
+  `no-hardcode .` skipped `out.ts`, but `no-hardcode . packages/ui` (and the reverse order) linted and reported
+  it. Fix: a target also gets the globs of every other named target's package that contains it, and the "not
+  checked" note looks at that whole chain. Named alone, a nested package still uses only its own `package.json`.
+  Test: "applies the root's ignore globs when the root and a nested package are both named, in any order".
+
+### Checked by running
+
+- `pnpm install --frozen-lockfile`, `pnpm test`: 261/261 on 70f8592, 263/263 with the fixes.
+- `node --check` on every `src/` and `bin/` file: clean. No type check, lint script or build exist (plain ESM).
+- `fixtures/bad` exits 1, `--strict fixtures/good` exits 0. `git merge-tree` against `origin/main`: clean.
+- By hand: nested `allow` for CSS plus nested `tokens/` from the root (only `b.css` reported); broken nested
+  `package.json` falls back to defaults with a warning.
+
+### Not verified
+
+- Windows paths for the escaped stylelint globs. CI on GitHub (not rerun).
+- Editors that load the stylelint config with an unrelated `process.cwd()` now anchor the defaults there, not
+  anywhere. With cwd `/` it is the same as before; other cwds were not tried.
+- Nits, pre-existing: a broken nested `package.json` warns twice (CLI and ESLint config each read it). A symlinked
+  directory into another package is linted with the linking package's globs.
+
+### Merge order
+
+1. This branch (`mac/offload-vr13-kt-no-hardcode-115540`) into `main`. It contains r13 and everything reviewed
+   before it, so `mac/offload-r13-...` and `mac/offload-vr12-...` must not be merged separately.
+2. Bump `version` to 0.1.1, tag `v0.1.1`, push the tag. The owner does this, and a tag is never moved.
+
 ## Fifth review: `origin/mac/offload-r12-kt-no-hardcode-103928` (7010647)
 
 Independent review on `mac/offload-vr12-kt-no-hardcode-104655` (2026-12-26). Focus: the last unit of work,
