@@ -57,6 +57,42 @@ describe("cli", () => {
     );
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.match(r.stdout, /ok, 0 file\(s\) checked/);
+    assert.match(
+      r.stderr,
+      /note: fixtures\/good\/public\/bundle\.js not checked: matches default ignore glob "\{build,out,public\}\/\*\*"/,
+    );
+    assert.match(
+      r.stderr,
+      /note: fixtures\/good\/src\/generated\/palette\.ts not checked: matches noHardcode\.ignore glob "src\/generated\/\*\*"/,
+    );
+  });
+
+  it("names the allow glob for a named token directory or file", () => {
+    const r = run(
+      "fixtures/good/src/styles/tokens",
+      "fixtures/good/src/app/globals.css",
+      "fixtures/good/src/components",
+    );
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(
+      r.stderr,
+      /note: fixtures\/good\/src\/styles\/tokens not checked: matches default allow \(token files\) glob "\*\*\/tokens\/\*\*"/,
+    );
+    assert.match(r.stderr, /note: fixtures\/good\/src\/app\/globals\.css not checked: matches noHardcode\.allow \(token files\) glob "src\/app\/globals\.css"/);
+    assert.doesNotMatch(r.stderr, /src\/components not checked/);
+    assert.doesNotMatch(r.stdout, /ok, 0 file/);
+  });
+
+  it("keeps stdout valid JSON when a named path is excluded", () => {
+    const r = run("--format", "json", "fixtures/good/src/generated/palette.ts");
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.equal(JSON.parse(r.stdout).checked, 0);
+    assert.match(r.stderr, /not checked/);
+  });
+
+  it("does not print a note for a normal run", () => {
+    const r = run("fixtures/good");
+    assert.doesNotMatch(r.stderr, /not checked/);
   });
 
   it("skips explicitly named output even when it contains a package.json", (t) => {

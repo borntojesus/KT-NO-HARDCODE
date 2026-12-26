@@ -5,7 +5,7 @@ import { ESLint } from "eslint";
 import stylelint from "stylelint";
 import { createRecommended, createAstroConfig, resolveAstroParser } from "./eslint/index.js";
 import { createConfig as createStylelintConfig } from "./stylelint/index.js";
-import { DEFAULT_IGNORE, findPackageRoot, loadProjectConfig } from "./shared/config.js";
+import { DEFAULT_ALLOW, DEFAULT_IGNORE, findPackageRoot, loadProjectConfig } from "./shared/config.js";
 
 const JS_EXT = new Set([".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"]);
 const CSS_EXT = new Set([".css"]);
@@ -95,9 +95,22 @@ function walk(dir, project, ancestors = new Set()) {
   return complete;
 }
 
+// Name the first glob that excludes `rel`, so a skipped target can say why.
+function excludedBy(rel, ignore, allow) {
+  for (const [kind, globs] of [["ignore", ignore], ["allow", allow]]) {
+    const glob = globs.find((g) => picomatch.isMatch(rel, g, { dot: true }));
+    if (!glob) continue;
+    const isDefault = (kind === "ignore" ? DEFAULT_IGNORE : DEFAULT_ALLOW).includes(glob);
+    const label = (isDefault ? `default ${kind}` : `noHardcode.${kind}`) + (kind === "allow" ? " (token files)" : "");
+    return { kind, glob, label };
+  }
+  return null;
+}
+
 function createProject(root) {
   const { ignore, allow } = loadProjectConfig(root);
   return {
+    excludedBy: (rel) => excludedBy(rel, ignore, allow),
     root,
     files: new Set(),
     seen: new Set(),
@@ -160,11 +173,20 @@ export async function run(argv) {
     // A package.json inside dist or node_modules must not hide that directory
     // from the default ignores. Globstars do not match leading ".." segments.
     const path = relative(cwd, abs).split(sep).filter((part) => part !== "..").join("/");
-    if (defaultIgnored(path)) continue;
+    if (defaultIgnored(path)) {
+      const hit = excludedBy(path, DEFAULT_IGNORE, []);
+      console.error(`no-hardcode: note: ${t} not checked: matches default ignore glob "${hit?.glob ?? "?"}".`);
+      continue;
+    }
     const dir = st.isDirectory() ? abs : dirname(abs);
     const root = findPackageRoot(dir) ?? dir;
     if (!projects.has(root)) projects.set(root, createProject(root));
     const project = projects.get(root);
+    // A target the user named but the globs exclude used to vanish silently
+    // ("ok, 0 file(s) checked"). Say which glob took it; the exit code stays.
+    const rel = project.toRel(abs);
+    const hit = rel && !rel.startsWith("../") ? project.excludedBy(st.isDirectory() ? `${rel}/` : rel) : null;
+    if (hit) console.error(`no-hardcode: note: ${t} not checked: matches ${hit.label} glob "${hit.glob}".`);
     if (st.isDirectory()) walk(abs, project);
     else addFile(abs, project);
   }

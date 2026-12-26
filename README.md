@@ -95,6 +95,11 @@ Always skipped: `node_modules`, `.next`, `dist`, `storybook-static`, `.astro`,
 `coverage`, `.turbo`, `.vercel`, `.netlify`, lockfiles. `build`, `out` and
 `public` are skipped only at the package root (and in `apps/*`, `packages/*`),
 so source folders such as `src/components/build` are still checked.
+A path you name on the command line that one of these, or a `noHardcode`
+`allow`/`ignore` glob, excludes is not checked; the CLI prints a note on stderr
+with the glob that matched (for example
+`note: src/styles/tokens not checked: matches default allow (token files) glob "**/tokens/**"`).
+The exit code does not change.
 
 `--format github` prints each finding as a `::error file=...,line=...` annotation
 so it shows on the pull request diff.

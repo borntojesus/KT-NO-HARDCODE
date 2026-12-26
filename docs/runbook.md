@@ -9,7 +9,7 @@ A library plus CLI, not a service. No server, no port, no database, no secrets.
 - ESLint plugin (`no-hardcode/eslint`), stylelint config (`no-hardcode/stylelint`), CLI `no-hardcode` (`bin/no-hardcode.js`, `src/cli.js`).
 - Plain ESM JS, no build step. Node >= 22.5, pnpm 11 only (`packageManager: pnpm@11.5.2`).
 - Runs inside the consumer's CI or locally: `pnpm exec no-hardcode [paths]`. Exit 0 = clean, 1 = problems found, 2 = usage error (unknown flag or `--format`) or path not found (`src/cli.js`). `--format github|json` and `--version` exist.
-- Config: `"noHardcode": { "allow": [...], "ignore": [...] }` in the nearest `package.json` of the linted project. Lists are merged after the defaults in `src/shared/config.js`; broken JSON or a non-array `allow`/`ignore` falls back to defaults with a warning on stderr. Each path on the command line uses its own nearest `package.json`.
+- Config: `"noHardcode": { "allow": [...], "ignore": [...] }` in the nearest `package.json` of the linted project. Lists are merged after the defaults in `src/shared/config.js`; broken JSON or a non-array `allow`/`ignore` falls back to defaults with a warning on stderr. Each path on the command line uses its own nearest `package.json`. A named path that a default or project glob excludes prints `note: <path> not checked: matches ... glob "..."` on stderr (exit code unchanged), so "0 file(s) checked" is never silent.
 
 ## Where it is deployed
 
