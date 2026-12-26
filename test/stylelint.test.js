@@ -151,6 +151,17 @@ describe("stylelint config", () => {
     assert.deepEqual(results.map((r) => [r.ignored ?? false, r.warnings.map((w) => w.rule)]), [[false, ["color-no-hex"]]]);
   });
 
+  it("skips token files of a project whose path has glob characters", async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), "nh-")), "my[app] (old)");
+    mkdirSync(join(dir, "src/tokens"), { recursive: true });
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ noHardcode: { allow: ["src/palette.css"] } }));
+    for (const f of ["src/tokens/t.css", "src/palette.css", "src/b.css"]) writeFileSync(join(dir, f), `.a { color: #fff; }`);
+    const files = ["src/tokens/t.css", "src/palette.css", "src/b.css"].map((f) => join(dir, f));
+    const { results } = await stylelint.lint({ files, config: createConfig({ cwd: dir }) });
+    const flagged = results.filter((r) => !r.ignored && r.warnings.length).map((r) => r.source);
+    assert.deepEqual(flagged, [join(dir, "src/b.css")]);
+  });
+
   it("respects stylelint-disable comments", async () => {
     assert.deepEqual(await lint(`/* stylelint-disable-next-line color-no-hex */\n.a { color: #fff; }`), []);
   });

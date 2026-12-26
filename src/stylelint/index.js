@@ -21,15 +21,26 @@ export const TAILWIND_AT_RULES = [
   "responsive",
 ];
 
-export const HTML_LIKE_FILES = ["**/*.astro", "**/*.vue", "**/*.html", "**/*.svelte"];
+export const HTML_LIKE_FILES = [
+  "**/*.astro",
+  "**/*.vue",
+  "**/*.html",
+  "**/*.svelte",
+];
 
 export const rules = {
   "color-no-hex": true,
-  "function-disallowed-list": [[new RegExp(`^(?:${COLOR_FUNCTIONS.join("|")})$`, "i")]],
+  "function-disallowed-list": [
+    [new RegExp(`^(?:${COLOR_FUNCTIONS.join("|")})$`, "i")],
+  ],
   "color-named": ["never", { ignoreFunctions: [/^url$/i] }],
   "no-hardcode/font-family-tokens": true,
   "no-hardcode/no-arbitrary-tailwind": true,
 };
+
+// stylelint turns backslashes into "/" before matching, so metacharacters are
+// escaped as one-character classes ("[(]") instead of with backslashes.
+const escapeGlob = (path) => path.replace(/[*?[{}()|]/g, "[$&]");
 
 /** Build the shareable config for a project root (reads package.json `noHardcode`). */
 export function createConfig({ cwd = process.cwd() } = {}) {
@@ -38,9 +49,14 @@ export function createConfig({ cwd = process.cwd() } = {}) {
   // (inside node_modules), so every glob is anchored to the project root. A
   // bare "/**/tokens/**" would also match folders above the project, so a
   // checkout under ~/work/tokens/app would skip all of its CSS.
-  const globs = [...DEFAULT_ALLOW, ...project.userAllow, ...project.userIgnore].map((g) =>
-    isAbsolute(g) ? g : join(project.root, g),
-  );
+  // The root is escaped: a checkout at ~/work/my[app] or "~/Projects (old)"
+  // would otherwise read as a glob class or group and never match.
+  const base = escapeGlob(project.root);
+  const globs = [
+    ...DEFAULT_ALLOW,
+    ...project.userAllow,
+    ...project.userIgnore,
+  ].map((g) => (isAbsolute(g) ? g : join(base, g)));
   return {
     plugins,
     ignoreFiles: globs,
