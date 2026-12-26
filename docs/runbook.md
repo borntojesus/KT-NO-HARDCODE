@@ -30,7 +30,7 @@ node bin/no-hardcode.js fixtures/bad    # must exit 1
 
 - Consumer CI fails with a parse error or crash instead of a rule message: CLI reports `parse-error` rule ids for fatal ESLint messages.
 - `fixtures/good` exits 1 (false positive) or `fixtures/bad` exits 0 (rule stopped firing).
-- `.astro` files skipped: the CLI prints a warning on stderr when `astro-eslint-parser` is not installed in the project or fails to load; only `<style>` blocks are checked then. With `--strict` the run exits 1 instead.
+- `.astro` files skipped: the CLI prints a warning on stderr when `astro-eslint-parser` is not installed in the project or fails to load, and names the case (not installed, fails to load, no `parseForESLint`) so the fix is clear; only `<style>` blocks are checked then. With `--strict` the run exits 1 instead.
 - A suddenly noisy consumer after a tag bump: the consumer is pinned to a tag, check what changed between tags.
 
 ## How to restore

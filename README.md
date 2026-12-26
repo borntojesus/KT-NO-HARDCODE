@@ -110,6 +110,9 @@ so it shows on the pull request diff.
 Exit codes: 0 clean, 1 problems found, 2 usage error or path not found.
 Without `astro-eslint-parser` the script and markup of `.astro` files are
 skipped (warning on stderr, exit code unchanged); `<style>` blocks are still checked.
+The warning says which case it is: not installed (install it), installed but
+failing to load (the load error is printed first; reinstall or fix the version),
+or loaded without a `parseForESLint` export (install a working version).
 Pass `--strict` to make that skip fail the run (exit 1, plus an `::error`
 annotation with `--format github`); `--format json` always reports the count
 as `skipped`. Use it in CI for Astro projects so a missing parser cannot hide

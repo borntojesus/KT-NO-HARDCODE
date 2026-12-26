@@ -323,6 +323,36 @@ describe("cli", () => {
       assert.match(r.stderr, /cannot load astro-eslint-parser: broken parser/);
     });
 
+    it("tells a missing parser apart from a broken one", (t) => {
+      const missing = runIn(astroProject(t), "--strict", "--format", "github");
+      assert.match(missing.stderr, /scripts\/markup skipped \(install astro-eslint-parser in the project\)/);
+      assert.match(missing.stdout, /not fully checked: install astro-eslint-parser in the project$/m);
+
+      const dir = astroProject(t);
+      const pkg = join(dir, "node_modules", "astro-eslint-parser");
+      mkdirSync(pkg, { recursive: true });
+      writeFileSync(join(pkg, "package.json"), '{"name":"astro-eslint-parser","main":"x.js"}');
+      writeFileSync(join(pkg, "x.js"), 'throw new Error("broken parser");\n');
+      const broken = runIn(dir, "--strict", "--format", "github");
+      assert.equal(broken.status, 1, broken.stdout + broken.stderr);
+      assert.match(broken.stderr, /skipped \(astro-eslint-parser is installed but fails to load/);
+      assert.match(broken.stderr, /--strict: 1 \.astro file\(s\) not fully checked; astro-eslint-parser is installed but fails to load/);
+      assert.doesNotMatch(broken.stderr + broken.stdout, /install astro-eslint-parser in the project/);
+      assert.match(broken.stdout, /^::error title=no-hardcode --strict::.*fails to load/m);
+    });
+
+    it("says when the parser loads without parseForESLint", (t) => {
+      const dir = astroProject(t);
+      const pkg = join(dir, "node_modules", "astro-eslint-parser");
+      mkdirSync(pkg, { recursive: true });
+      writeFileSync(join(pkg, "package.json"), '{"name":"astro-eslint-parser","type":"module","main":"x.js"}');
+      writeFileSync(join(pkg, "x.js"), "export const version = 0;\n");
+      const r = runIn(dir, "--strict");
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.match(r.stderr, /has no parseForESLint export/);
+      assert.doesNotMatch(r.stderr, /cannot load/);
+    });
+
     it("rejects --strict as a --format value", (t) => {
       const r = runIn(astroProject(t), "--format", "--strict");
       assert.equal(r.status, 2, r.stdout + r.stderr);

@@ -1,7 +1,7 @@
 import { createRequire } from "node:module";
 import tseslint from "typescript-eslint";
 import { loadProjectConfig } from "../shared/config.js";
-import { importFromProject } from "../shared/resolve.js";
+import { importFromProject, importFromProjectDetailed } from "../shared/resolve.js";
 import noColorLiteral from "./rules/no-color-literal.js";
 import noArbitraryTailwind from "./rules/no-arbitrary-tailwind.js";
 import noRawFontFamily from "./rules/no-raw-font-family.js";
@@ -63,10 +63,20 @@ export function createRecommended(options = {}) {
  * Returns the parser module or null.
  */
 export async function resolveAstroParser(cwd = process.cwd()) {
-  const mod = await importFromProject("astro-eslint-parser", cwd);
-  if (!mod) return null;
+  return (await resolveAstroParserInfo(cwd)).parser;
+}
+
+/**
+ * Same lookup as resolveAstroParser, plus why it failed:
+ * `reason` is "missing" (not installed), "broken" (import threw) or
+ * "invalid" (loaded, but no parseForESLint export); `dir` is where it was found.
+ */
+export async function resolveAstroParserInfo(cwd = process.cwd()) {
+  const { mod, dir } = await importFromProjectDetailed("astro-eslint-parser", cwd);
+  if (!mod) return { parser: null, reason: dir ? "broken" : "missing", dir };
   const parser = mod.default && typeof mod.default.parseForESLint === "function" ? mod.default : mod;
-  return typeof parser.parseForESLint === "function" ? parser : null;
+  if (typeof parser.parseForESLint === "function") return { parser, reason: null, dir };
+  return { parser: null, reason: "invalid", dir };
 }
 
 /**

@@ -3,7 +3,7 @@ import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import picomatch from "picomatch";
 import { ESLint } from "eslint";
 import stylelint from "stylelint";
-import { createRecommended, createAstroConfig, resolveAstroParser } from "./eslint/index.js";
+import { createRecommended, createAstroConfig, resolveAstroParserInfo } from "./eslint/index.js";
 import { createConfig as createStylelintConfig } from "./stylelint/index.js";
 import { DEFAULT_ALLOW, DEFAULT_IGNORE, findPackageRoot, loadProjectConfig } from "./shared/config.js";
 
@@ -94,6 +94,13 @@ function walk(dir, project, ancestors = new Set()) {
   if (complete) project.covered.add(real);
   return complete;
 }
+
+// What to do about an unusable astro-eslint-parser, by reason.
+const ASTRO_FIX = {
+  missing: "install astro-eslint-parser in the project",
+  broken: "astro-eslint-parser is installed but fails to load (see the error above); reinstall it or fix its version",
+  invalid: "astro-eslint-parser loaded but has no parseForESLint export; install a working version",
+};
 
 // Name the first glob that excludes `rel`, so a skipped target can say why.
 function excludedBy(rel, ignore, allow) {
@@ -194,15 +201,18 @@ export async function run(argv) {
   const problems = [];
   let checked = 0;
   let skipped = 0;
+  const reasons = new Set();
   for (const project of projects.values()) {
     const r = await lintProject(project, problems);
     checked += r.checked;
     skipped += r.skipped;
+    if (r.reason) reasons.add(r.reason);
   }
   // --strict: unchecked .astro markup is a failure, not a warning.
   const strictFail = strict && skipped > 0;
+  const fix = [...reasons].map((r) => ASTRO_FIX[r]).join("; ");
   if (strictFail) {
-    console.error(`no-hardcode: --strict: ${skipped} .astro file(s) not fully checked; install astro-eslint-parser in the project.`);
+    console.error(`no-hardcode: --strict: ${skipped} .astro file(s) not fully checked; ${fix}.`);
   }
 
   problems.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.column - b.column);
@@ -223,7 +233,7 @@ export async function run(argv) {
     } else console.log(`${rel}:${p.line}:${p.column}  ${p.message}  [${p.rule}]`);
   }
   if (strictFail && format === "github") {
-    console.log(`::error title=no-hardcode --strict::${skipped} .astro file(s) not fully checked: install astro-eslint-parser`);
+    console.log(`::error title=no-hardcode --strict::${skipped} .astro file(s) not fully checked: ${fix}`);
   }
   if (problems.length) {
     console.log(`\nno-hardcode: ${problems.length} problem(s) in ${new Set(problems.map((p) => p.file)).size} file(s), ${checked} file(s) checked.`);
@@ -251,10 +261,11 @@ async function lintProject({ root, files, toRel, ignored, allowed }, problems) {
   }
 
   // ESLint: only our rules, the project's eslint.config is not loaded.
-  const astroParser = astro.length ? await resolveAstroParser(root) : null;
+  const info = astro.length ? await resolveAstroParserInfo(root) : { parser: null, reason: null };
+  const astroParser = info.parser;
   if (astro.length && !astroParser) {
     console.error(
-      `no-hardcode: warning: ${astro.length} .astro file(s): scripts/markup skipped (install astro-eslint-parser to lint them); <style> blocks are still checked.`,
+      `no-hardcode: warning: ${astro.length} .astro file(s): scripts/markup skipped (${ASTRO_FIX[info.reason]}); <style> blocks are still checked.`,
     );
   }
   const eslintFiles = astroParser ? [...js, ...astro] : js;
@@ -314,5 +325,9 @@ async function lintProject({ root, files, toRel, ignored, allowed }, problems) {
   }
 
   // Every Astro file is already in the CSS list for its style blocks.
-  return { checked: js.length + css.length, skipped: astroParser ? 0 : astro.length };
+  return {
+    checked: js.length + css.length,
+    skipped: astroParser ? 0 : astro.length,
+    reason: astro.length && !astroParser ? info.reason : null,
+  };
 }

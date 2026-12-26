@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { importFromProject } from "../src/shared/resolve.js";
+import { importFromProject, importFromProjectDetailed } from "../src/shared/resolve.js";
 
 function fake(dir, name, pkg, files) {
   const p = join(dir, "node_modules", name);
@@ -41,6 +41,27 @@ describe("importFromProject", () => {
       fake(dir, "pkg-bad", "{ not json", {});
       assert.equal(await importFromProject("pkg-missing-xyz", dir), null);
       assert.equal(await importFromProject("pkg-bad", dir), null);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("importFromProjectDetailed", () => {
+  it("returns dir: null when missing and the package dir plus error when broken", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "nh-res-"));
+    try {
+      const missing = await importFromProjectDetailed("pkg-none-xyz", dir);
+      assert.deepEqual(missing, { mod: null, dir: null });
+      fake(dir, "pkg-broken", { name: "pkg-broken", main: "x.js" }, { "x.js": 'throw new Error("boom");' });
+      const broken = await importFromProjectDetailed("pkg-broken", dir);
+      assert.equal(broken.mod, null);
+      assert.equal(broken.dir, join(dir, "node_modules", "pkg-broken"));
+      assert.match(broken.error.message, /boom/);
+      fake(dir, "pkg-ok", { name: "pkg-ok", type: "module", main: "m.js" }, { "m.js": "export const v = 3;" });
+      const ok = await importFromProjectDetailed("pkg-ok", dir);
+      assert.equal(ok.mod.v, 3);
+      assert.equal(ok.dir, join(dir, "node_modules", "pkg-ok"));
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

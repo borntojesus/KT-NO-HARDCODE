@@ -19,10 +19,11 @@ function entryOf(pkg) {
 }
 
 /**
- * Import an ESM-or-CJS package as the project at `cwd` would see it
- * (walks up node_modules folders). Returns the module or null.
+ * Like importFromProject, but says why nothing came back:
+ * `{ mod, dir }` on success, `{ mod: null, dir: null }` when the package is not
+ * installed, `{ mod: null, dir, error }` when it is installed but fails to load.
  */
-export async function importFromProject(name, cwd = process.cwd()) {
+export async function importFromProjectDetailed(name, cwd = process.cwd()) {
   let dir = resolve(cwd);
   for (;;) {
     const pkgDir = join(dir, "node_modules", name);
@@ -31,14 +32,22 @@ export async function importFromProject(name, cwd = process.cwd()) {
       try {
         const pkg = JSON.parse(readFileSync(pkgJson, "utf8"));
         const mod = await import(pathToFileURL(join(pkgDir, entryOf(pkg))).href);
-        return mod;
+        return { mod, dir: pkgDir };
       } catch (err) {
         console.error(`no-hardcode: cannot load ${name}: ${err.message}`);
-        return null;
+        return { mod: null, dir: pkgDir, error: err };
       }
     }
     const parent = dirname(dir);
-    if (parent === dir) return null;
+    if (parent === dir) return { mod: null, dir: null };
     dir = parent;
   }
+}
+
+/**
+ * Import an ESM-or-CJS package as the project at `cwd` would see it
+ * (walks up node_modules folders). Returns the module or null.
+ */
+export async function importFromProject(name, cwd = process.cwd()) {
+  return (await importFromProjectDetailed(name, cwd)).mod;
 }
