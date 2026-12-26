@@ -209,8 +209,10 @@ Extend per project in `package.json` (globs relative to that package.json):
   `globals.css` with `@theme { --color-brand: #0d8275; }` usually goes here.
 - `ignore`: files not linted at all (generated code, vendored files).
 
-The CLI uses the nearest `package.json` for each path on the command line.
-With no paths it starts in the working directory, as do `configs.recommended`
+The CLI uses the nearest `package.json` for each file it lints, so running it
+from a monorepo root still honours each package's own `noHardcode`; the globs
+of the packages above it (where the walk started) apply as well. A file named
+by several overlapping paths is reported once. With no paths it starts in the working directory, as do `configs.recommended`
 and the stylelint config.
 
 For a rare, justified exception use the usual comments:

@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import picomatch from "picomatch";
 import { ESLint } from "eslint";
@@ -27,22 +27,28 @@ Notes (a named path not checked, and why) and warnings go to stderr.`;
 // linted twice. The path that was found (link or file) is what gets reported.
 // A path excluded by ignore/allow globs is dropped before it claims the real
 // file, so a link under tokens/ cannot hide the component it points to.
+// `chain` lists the packages from the walk's start down to the nearest one:
+// a path excluded by any of them is dropped, and a kept file is linted with
+// the nearest package's config. `seen` is shared by every package, so
+// overlapping targets in different packages do not report a file twice.
 // Returns false when the path was excluded, so the caller knows its directory
 // walk did not claim every real file below it.
-function addFile(abs, project) {
-  const rel = project.toRel(abs);
-  if (project.ignored(rel) || project.allowed(rel)) return false;
+function addFile(abs, chain) {
+  if (chain.some((p) => excludes(p, p.toRel(abs)))) return false;
+  const project = chain.at(-1);
   let real;
   try {
     real = realpathSync(abs);
   } catch {
     return true;
   }
-  if (project.seen.has(real)) return true;
-  project.seen.add(real);
+  if (project.ctx.seen.has(real)) return true;
+  project.ctx.seen.add(real);
   project.files.add(abs);
   return true;
 }
+
+const excludes = (project, rel) => project.ignored(rel) || project.allowed(rel);
 
 // `ancestors` holds the real paths of the directories above this one, so a
 // symlinked directory that points back up the tree is not walked again. It is
@@ -55,14 +61,19 @@ function addFile(abs, project) {
 // bare name is excluded under every path, so it does not count (otherwise a
 // dist/ in each linked dir would bring the blow-up back). Returns whether this
 // walk excluded nothing that another path could include.
-function walk(dir, project, ancestors = new Set()) {
+function walk(dir, chain, ancestors = new Set()) {
   let real;
   try {
     real = realpathSync(dir);
   } catch {
     return true;
   }
-  if (ancestors.has(real) || project.covered.has(real)) return true;
+  const { ctx } = chain[0];
+  if (ancestors.has(real) || ctx.covered.has(real)) return true;
+  // A nested package.json starts a package with its own noHardcode globs.
+  if (dir !== chain.at(-1).root && existsSync(join(dir, "package.json"))) chain = [...chain, ctx.project(dir)];
+  // Only a name every package in the chain excludes is excluded under every path.
+  const excludedAnywhere = (name) => chain.every((p) => p.excludedAnywhere(name));
   const below = new Set(ancestors).add(real);
   let entries;
   try {
@@ -86,14 +97,14 @@ function walk(dir, project, ancestors = new Set()) {
       }
     }
     if (isDir) {
-      if (project.ignored(`${project.toRel(abs)}/`)) {
-        if (!project.excludedAnywhere(`${e.name}/`)) complete = false;
-      } else if (!walk(abs, project, below)) complete = false;
+      if (chain.some((p) => p.ignored(`${p.toRel(abs)}/`))) {
+        if (!excludedAnywhere(`${e.name}/`)) complete = false;
+      } else if (!walk(abs, chain, below)) complete = false;
     } else if (isFile) {
-      if (!addFile(abs, project) && !project.excludedAnywhere(e.name)) complete = false;
+      if (!addFile(abs, chain) && !excludedAnywhere(e.name)) complete = false;
     }
   }
-  if (complete) project.covered.add(real);
+  if (complete) ctx.covered.add(real);
   return complete;
 }
 
@@ -116,14 +127,13 @@ function excludedBy(rel, ignore, allow) {
   return null;
 }
 
-function createProject(root) {
+function createProject(root, ctx) {
   const { ignore, allow } = loadProjectConfig(root);
   return {
     excludedBy: (rel) => excludedBy(rel, ignore, allow),
     root,
+    ctx,
     files: new Set(),
-    seen: new Set(),
-    covered: new Set(),
     toRel: (abs) => relative(root, abs).split(sep).join("/"),
     ignored: picomatch(ignore, { dot: true }),
     allowed: picomatch(allow, { dot: true }),
@@ -170,6 +180,14 @@ export async function run(argv) {
   // ESLint ignores paths outside its cwd. Each target needs its own package's
   // config, even when other packages were named on the same command line.
   const projects = new Map();
+  const ctx = {
+    seen: new Set(),
+    covered: new Set(),
+    project: (root) => {
+      if (!projects.has(root)) projects.set(root, createProject(root, ctx));
+      return projects.get(root);
+    },
+  };
   // Targets that already got a "not checked" note; the empty-run warning
   // below only fires when some target has no explanation yet.
   let explained = 0;
@@ -194,8 +212,7 @@ export async function run(argv) {
     }
     const dir = st.isDirectory() ? abs : dirname(abs);
     const root = findPackageRoot(dir) ?? dir;
-    if (!projects.has(root)) projects.set(root, createProject(root));
-    const project = projects.get(root);
+    const project = ctx.project(root);
     // A target the user named but the globs exclude used to vanish silently
     // ("ok, 0 file(s) checked"). Say which glob took it; the exit code stays.
     const rel = project.toRel(abs);
@@ -212,16 +229,17 @@ export async function run(argv) {
       console.error(`no-hardcode: note: ${t} not checked: ${extname(abs) ? `${extname(abs)} files are` : "files without an extension are"} not linted (supported: ${LINTED_EXT.join(" ")}).`);
       explained++;
     }
-    if (st.isDirectory()) walk(abs, project);
-    else addFile(abs, project);
+    if (st.isDirectory()) walk(abs, [project]);
+    else addFile(abs, [project]);
   }
-  for (const { t, abs, hit, project } of dirHits) {
+  const allFiles = [...projects.values()].flatMap((p) => [...p.files]);
+  for (const { t, abs, hit } of dirHits) {
     let real = abs;
     try {
       real = realpathSync(abs);
     } catch {}
     const under = (base, list) => [...list].some((f) => f.startsWith(base + sep));
-    if (under(abs, project.files) || under(real, project.seen)) continue;
+    if (under(abs, allFiles) || under(real, ctx.seen)) continue;
     console.error(`no-hardcode: note: ${t} not checked: matches ${hit.label} glob "${hit.glob}".`);
     explained++;
   }
