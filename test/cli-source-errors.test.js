@@ -114,6 +114,9 @@ describe("cli: inline ESLint comments in consumer code", () => {
     });
     const r = run(dir);
     assert.equal(r.status, 0, r.stdout + r.stderr);
-    assert.match(r.stdout, /no-hardcode: ok, 2 file\(s\) checked\./);
+    assert.match(
+      r.stdout,
+      /no-hardcode: ok, 2 file\(s\) checked; 2 finding\(s\) suppressed by disable comments \(color-no-hex 1, no-hardcode\/no-color-literal 1\)\./,
+    );
   });
 });

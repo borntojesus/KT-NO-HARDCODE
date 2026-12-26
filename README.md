@@ -118,11 +118,19 @@ as a likely token file with the exact entry to add, for example
 One more line says how to fix the rest. `--format github` and `--format json`
 print no hints.
 
+The summary on stdout counts findings hidden by disable comments
+(`eslint-disable ... no-hardcode/*`, `stylelint-disable color-no-hex` and the
+other rules above), so escape hatches stay visible:
+`no-hardcode: ok, 12 file(s) checked; 2 finding(s) suppressed by disable comments (color-no-hex 1, no-hardcode/no-color-literal 1).`
+A failing text run adds one line per run with the findings by rule, most first:
+`no-hardcode: by rule: no-hardcode/no-arbitrary-tailwind 14, color-no-hex 3.`
+Disables of other rules are not counted.
+
 `--format github` prints each finding as a `::error file=...,line=...` annotation
 so it shows on the pull request diff.
 
 `--format json` prints a single JSON document on stdout (`checked`, `skipped`, `total`, `counts` per rule,
-`problems[]` with file, line, column, rule, message) for dashboards; exit codes are unchanged.
+`suppressed` and `suppressedCounts` per rule for findings hidden by disable comments, `problems[]` with file, line, column, rule, message) for dashboards; exit codes are unchanged.
 
 Exit codes: 0 clean, 1 problems found, 2 usage error or path not found.
 Without `astro-eslint-parser` the script and markup of `.astro` files are

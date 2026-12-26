@@ -267,11 +267,14 @@ export async function run(argv) {
   }
 
   const problems = [];
+  // Findings hidden by eslint-disable / stylelint-disable comments: the escape
+  // hatches, counted so a team can see them grow.
+  const suppressed = [];
   let checked = 0;
   let skipped = 0;
   const reasons = new Set();
   for (const project of projects.values()) {
-    const r = await lintProject(project, problems);
+    const r = await lintProject(project, problems, suppressed);
     checked += r.checked;
     skipped += r.skipped;
     if (r.reason) reasons.add(r.reason);
@@ -291,11 +294,17 @@ export async function run(argv) {
   }
 
   problems.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.column - b.column);
+  const counts = countByRule(problems);
+  const suppressedCounts = countByRule(suppressed);
   if (format === "json") {
-    const counts = {};
-    for (const p of problems) counts[p.rule] = (counts[p.rule] ?? 0) + 1;
     const list = problems.map((p) => ({ file: relative(cwd, p.file) || p.file, line: p.line, column: p.column, rule: p.rule, message: p.message }));
-    console.log(JSON.stringify({ checked, skipped, total: problems.length, counts, problems: list }, null, 2));
+    console.log(
+      JSON.stringify(
+        { checked, skipped, total: problems.length, counts, suppressed: suppressed.length, suppressedCounts, problems: list },
+        null,
+        2,
+      ),
+    );
     return problems.length || strictFail ? 1 : 0;
   }
   for (const p of problems) {
@@ -322,17 +331,35 @@ export async function run(argv) {
       "no-hardcode: hint: use token utilities (bg-primary, p-4) or var(--token) in components; keep literals in token files (see \"Token files and the noHardcode key\" in the no-hardcode README).",
     );
   }
+  const suppressedNote = suppressed.length
+    ? `; ${suppressed.length} finding(s) suppressed by disable comments (${formatCounts(suppressedCounts)})`
+    : "";
   if (problems.length) {
-    console.log(`\nno-hardcode: ${problems.length} problem(s) in ${new Set(problems.map((p) => p.file)).size} file(s), ${checked} file(s) checked.`);
+    console.log(`\nno-hardcode: ${problems.length} problem(s) in ${new Set(problems.map((p) => p.file)).size} file(s), ${checked} file(s) checked${suppressedNote}.`);
+    // One line per run, so a long first run says which rule to start with.
+    if (format === "text") console.log(`no-hardcode: by rule: ${formatCounts(counts)}.`);
     return 1;
   }
   if (strictFail) {
     console.log(`no-hardcode: failed (--strict), ${checked} file(s) checked, ${skipped} .astro file(s) skipped.`);
     return 1;
   }
-  console.log(`no-hardcode: ok, ${checked} file(s) checked.`);
+  console.log(`no-hardcode: ok, ${checked} file(s) checked${suppressedNote}.`);
   return 0;
 }
+
+function countByRule(list) {
+  const counts = {};
+  for (const p of list) counts[p.rule] = (counts[p.rule] ?? 0) + 1;
+  return counts;
+}
+
+// "rule 3, other 1", most frequent first, ties by name.
+const formatCounts = (counts) =>
+  Object.entries(counts)
+    .sort(([a, x], [b, y]) => y - x || a.localeCompare(b))
+    .map(([rule, n]) => `${rule} ${n}`)
+    .join(", ");
 
 // A CSS file whose every finding sits on a custom property definition
 // (`--brand: #0d8275;` in :root or a Tailwind v4 @theme) is a token file, the
@@ -366,7 +393,7 @@ function tokenFileHints(problems) {
   return hints;
 }
 
-async function lintProject(project, problems) {
+async function lintProject(project, problems, suppressed) {
   const { root, files, toRel, ignored, allowed } = project;
   const js = [];
   const css = [];
@@ -404,6 +431,9 @@ async function lintProject(project, problems) {
     });
     const results = await eslint.lintFiles(eslintFiles);
     for (const r of results) {
+      for (const m of r.suppressedMessages ?? []) {
+        if (m.ruleId?.startsWith("no-hardcode/")) suppressed.push({ file: r.filePath, rule: m.ruleId });
+      }
       for (const m of r.messages) {
         const ours = m.ruleId && m.ruleId.startsWith("no-hardcode/");
         if (!ours && !m.fatal) continue;
@@ -429,10 +459,16 @@ async function lintProject(project, problems) {
       allowEmptyInput: true,
       disableDefaultIgnores: true,
     });
+    const isOurs = (rule) => RULE_PREFIXES.some((p) => rule.startsWith(p));
     for (const r of results) {
       if (r.ignored) continue;
+      // stylelint keeps disabled findings only on its internal result (used
+      // for --report-needless-disables); read it when present.
+      for (const w of r._postcssResult?.stylelint?.disabledWarnings ?? []) {
+        if (isOurs(w.rule)) suppressed.push({ file: r.source, rule: w.rule });
+      }
       for (const w of r.warnings) {
-        const ours = RULE_PREFIXES.some((p) => w.rule.startsWith(p)) || w.rule === "CssSyntaxError";
+        const ours = isOurs(w.rule) || w.rule === "CssSyntaxError";
         if (!ours) continue;
         problems.push({
           file: r.source,

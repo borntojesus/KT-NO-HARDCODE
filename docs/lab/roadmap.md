@@ -34,3 +34,8 @@ Seventh pass 2026-12-26: the open items (F4, F7, F10, `--strict` default, tag) a
 - The `.astro` warning, the `--strict` line and the `::error` annotation now say whether `astro-eslint-parser` is missing, installed but failing to load, or loaded without `parseForESLint`. Before this, they always said "install" (the merge review nit). `importFromProjectDetailed` and `resolveAstroParserInfo` were added, and the old functions are unchanged.
 - Empty runs: a named file of an unlinted type (`.md`) gets a note. A run that checks nothing and has no note to explain it warns `no files to check in <paths>`.
 - Measured, not built: running ESLint and stylelint in parallel. 600 files take about 0.5 s wall time, so there is nothing to gain.
+
+Eighth pass 2026-12-26: the open items (F4, F7, F10, `--strict` default, tag) still need the owner, so this pass deepened the main CLI flow again. Exit codes did not change.
+- ESLint findings point at the literal or class inside the string (`p-[13px]` in a long `className` was reported at the string's first character). Strings whose source holds escapes still report at their start.
+- `no-color-literal` messages quote the whole call (`rgb(0_0_0)`, cut past 48 characters) instead of `rgb()`.
+- Escape hatches are counted (ideas.md): the summary says how many findings disable comments hid, per rule; JSON adds `suppressed` and `suppressedCounts`; a failing text run adds `by rule:`. stylelint's count comes from its internal result (`_postcssResult.stylelint.disabledWarnings`), which a stylelint major could rename; the count would then read 0, the run is unaffected.
