@@ -1,8 +1,6 @@
 import { isTokenFontFamily } from "../../shared/fonts.js";
 import { attributeName, isNonStylingString } from "../strings.js";
 
-export { isTokenFontFamily };
-
 // Require a closing quote so that an opening quote before an interpolation is skipped.
 const CSS_DECL_RE = /(?<![\w-])font-family\s*:\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[^;}"'`]*)/gi;
 
