@@ -1,5 +1,51 @@
 # Merge review 2026-12-25
 
+## Fifth review: `origin/mac/offload-r12-kt-no-hardcode-103928` (7010647)
+
+Independent review on `mac/offload-vr12-kt-no-hardcode-104655` (2026-12-26). Focus: the last unit of work,
+676a323 (note naming the glob that excluded a named path), 2d1e95b (astro parser missing / broken / invalid
+in warnings) and 7010647 (empty-run warning, note for unlinted file types). Exit codes unchanged, as claimed.
+
+### Verdict
+
+MERGE: yes, with the fix from this branch. Without it: no, because 676a323 can tell a user that a directory
+was "not checked" while the same run lints it and reports problems in it.
+
+### Defect found and fixed
+
+- 676a323 matched a named directory as `<rel>/` against the globs and printed the note on any match. A glob can
+  match the directory path without matching the files below it, and a named directory is walked anyway. With
+  default config, `no-hardcode src/theme/tokens-v2` printed `not checked: matches default allow (token files)
+  glob "**/theme/tokens*"` and then reported `a.css: Disallowed hex color` with exit 1. Same with a user ignore
+  glob like `**/legacy/`.
+- Fix: directory notes are decided after all walks, and only printed when nothing below the directory (by found
+  path or real path) was collected. Naming a directory twice (`src src/theme/tokens-v2`) does not produce a false
+  note either. File notes were already exact (same globs as `addFile`).
+- Test: "does not say a directory is skipped when its files are still linted". Fails on 7010647, passes now.
+
+### Checked by running
+
+- `pnpm install --frozen-lockfile`, `pnpm test`: 255/255 on 7010647, 256/256 with the fix.
+- `node --check` on every `src/`, `bin/`, `test/` file: clean. No type check, lint script or build exist.
+- `fixtures/bad` exits 1, `--strict fixtures/good` exits 0. `git merge-tree` against `origin/main`: clean.
+- By hand: named token dir gets the note and exit 0; `README.md` gets the "`.md` files are not linted" note; an
+  empty dir gets the `no files to check` warning; JSON stdout stays parseable with notes on stderr.
+
+### Not verified
+
+- CI on GitHub and ESLint 9 (not rerun). The `broken` and `invalid` astro parser cases only through the
+  author's tests, not with a real broken install.
+- Pre-existing, not changed here: a directory glob such as `**/legacy/` skips the folder when its parent is
+  walked, but not when the folder itself is named. Whether a named folder should obey it is an owner call.
+- The empty-run warning lists all targets, also the ones that were explained by a note. Cosmetic.
+
+### Merge order
+
+1. This branch (`mac/offload-vr12-kt-no-hardcode-104655`) into `main`. It contains r12, the r11 fix from
+   vr11 (b90fca9) and everything before it, so `mac/offload-r12-...` and `mac/offload-vr11-...` must not be
+   merged separately.
+2. Bump `version` to 0.1.1, tag `v0.1.1`, push the tag. The owner does this, and a tag is never moved.
+
 ## Fourth review: `origin/mac/offload-r11-kt-no-hardcode-084204` (c1e046c)
 
 Independent review on `mac/offload-vr11-kt-no-hardcode-084505` (2026-12-26). Focus: the last unit of work
