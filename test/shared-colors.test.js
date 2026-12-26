@@ -13,16 +13,35 @@ describe("findColorLiterals", () => {
     assert.deepEqual(texts("#12345 #1234567 id#abc &#123; /#abc http://x/#fff"), []);
   });
   it("finds colour functions case-insensitively, not look-alikes", () => {
-    assert.deepEqual(texts("rgb(0 0 0) HSL(1 2% 3%) oklch(1 0 0)"), ["rgb()", "HSL()", "oklch()"]);
+    assert.deepEqual(texts("rgb(0 0 0) HSL(1 2% 3%) oklch(1 0 0)"), ["rgb(0 0 0)", "HSL(1 2% 3%)", "oklch(1 0 0)"]);
     assert.deepEqual(texts("my-rgb(1) xrgb(1) var(--c)"), []);
   });
   it("returns matches sorted by position", () => {
-    assert.deepEqual(texts("rgb(1,2,3) #fff"), ["rgb()", "#fff"]);
-    assert.deepEqual(texts("#fff rgb(1,2,3)"), ["#fff", "rgb()"]);
+    assert.deepEqual(texts("rgb(1,2,3) #fff"), ["rgb(1,2,3)", "#fff"]);
+    assert.deepEqual(texts("#fff rgb(1,2,3)"), ["#fff", "rgb(1,2,3)"]);
   });
   it("is safe on non-strings and short input", () => {
     assert.deepEqual(findColorLiterals(undefined), []);
     assert.deepEqual(findColorLiterals(42), []);
     assert.deepEqual(findColorLiterals("#ab"), []);
+  });
+});
+
+describe("findColorLiterals call text", () => {
+  it("shows the whole call, with nested parentheses", () => {
+    assert.deepEqual(texts("background: rgb(calc(1 + 2) 0 0) / 1"), ["rgb(calc(1 + 2) 0 0)"]);
+    assert.equal(findColorLiterals("x rgb(1 2 3) y")[0].length, "rgb(1 2 3)".length);
+  });
+  it("keeps the source spelling of Tailwind underscores", () => {
+    assert.deepEqual(texts("[border:1px_solid_rgb(0_0_0)]"), ["rgb(0_0_0)"]);
+  });
+  it("falls back to name() for a call the string does not close", () => {
+    const [hit] = findColorLiterals("color: rgb(");
+    assert.deepEqual([hit.text, hit.length], ["rgb()", 4]);
+  });
+  it("cuts very long calls", () => {
+    const [hit] = findColorLiterals(`color(display-p3 ${"0.123456 ".repeat(8)})`);
+    assert.ok(hit.text.endsWith("...") && hit.text.length === 48);
+    assert.ok(hit.length > 48);
   });
 });

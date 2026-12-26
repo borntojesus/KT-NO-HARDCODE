@@ -13,7 +13,7 @@ tsx.run("no-color-literal location", colorRule, {
     {
       code: `<div style={{ color: "#ff0000", background: "rgb(1,2,3)" }} />`,
       filename: file,
-      errors: [at("color", 1, 23, 30), at("color", 1, 46, 50)],
+      errors: [at("color", 1, 23, 30), at("color", 1, 46, 56)],
     },
     { code: "const t = `p-4 ${x} bg-[#123456]`;", filename: file, errors: [at("color", 1, 25, 32)] },
     { code: "const t = `\n  border: 1px solid #ccc\n`;", filename: file, errors: [at("color", 2, 21, 25)] },

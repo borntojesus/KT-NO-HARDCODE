@@ -23,6 +23,10 @@ a design system is a token-file change, not a hunt through components.
 | `no-hardcode/font-family-tokens` (stylelint) | same | `font-family` / `font` with anything but `var(--…)` or a CSS-wide keyword |
 | `no-hardcode/no-arbitrary-tailwind` (stylelint) | same | arbitrary values inside `@apply` |
 
+The message quotes the call as written (`Colour literal 'rgb(0_0_0)'`, cut with
+`...` past 48 characters); a call the string does not close, such as the
+quasi `rgb(` in `` `rgb(${r}, 0, 0)` ``, is shown as `rgb()`.
+
 Fine everywhere: `currentColor`, `transparent`, `inherit`, `none`, `var(--x)`,
 `color-mix()` over tokens, theme utilities (`bg-card`, `p-4`), Tailwind v4
 token shorthand `bg-(--brand)`, theme objects (`fontFamily: theme.fonts.sans`).

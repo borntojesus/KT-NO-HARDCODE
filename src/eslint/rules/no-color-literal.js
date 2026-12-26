@@ -23,7 +23,7 @@ export default {
         seen.add(hit.text);
         context.report({
           node,
-          loc: locInString(context.sourceCode, node, text, hit.index, hit.length ?? hit.text.length),
+          loc: locInString(context.sourceCode, node, text, hit.index, hit.length),
           messageId: "color",
           data: { text: hit.text },
         });

@@ -18,20 +18,47 @@ export const COLOR_FUNCTIONS = [
 const HEX_RE = /(?<![\w#&/.\-$@])(?<!\burl\(\s*['"]?)#(?:[\da-f]{8}|[\da-f]{6}|[\da-f]{3,4})(?![\w-])/gi;
 const FN_RE = new RegExp(`(?<![\\w-])(${COLOR_FUNCTIONS.join("|")})\\(`, "gi");
 
+// Longest colour call shown whole in a message; longer ones are cut with "...".
+const MAX_CALL = 48;
+
+// End of the call that opens at `open` (index of "("), or -1 when the string
+// ends first (a template quasi such as `rgb(${r}, 0, 0)`).
+function callEnd(str, open) {
+  let depth = 0;
+  for (let i = open; i < str.length; i++) {
+    if (str[i] === "(") depth++;
+    else if (str[i] === ")" && --depth === 0) return i + 1;
+  }
+  return -1;
+}
+
 /**
- * Find colour literals in a string. Returns [{ index, text }].
+ * Find colour literals in a string. Returns [{ index, length, text }]:
+ * `length` covers the hex literal or the whole call (only "rgb(" when the
+ * call is not closed in this string), `text` is what a message shows.
  */
 export function findColorLiterals(str) {
   const out = [];
   if (typeof str !== "string" || str.length < 4) return out;
   // In arbitrary Tailwind values, underscores represent CSS spaces. Preserve
   // URLs, escaped underscores and variants, and keep the original offsets.
+  const original = str;
   if (str.includes("_") && str.includes("[")) {
     str = str.replace(/(?:-\[|\[[a-z-]+:)[^\s[\]]+\](?!:)/gi, (value) =>
       value.replace(/url\([^)]*\)|(?<!\\)_/gi, (part) => (part === "_" ? " " : part)),
     );
   }
   for (const m of str.matchAll(HEX_RE)) out.push({ index: m.index, text: m[0], length: m[0].length });
-  for (const m of str.matchAll(FN_RE)) out.push({ index: m.index, text: `${m[1]}()`, length: m[0].length });
+  for (const m of str.matchAll(FN_RE)) {
+    const end = callEnd(str, m.index + m[0].length - 1);
+    if (end < 0) {
+      out.push({ index: m.index, text: `${m[1]}()`, length: m[0].length });
+      continue;
+    }
+    // Show the source spelling (rgb(0_0_0) in a Tailwind value), not the spaced copy.
+    const call = original.slice(m.index, end);
+    const text = call.length > MAX_CALL ? `${call.slice(0, MAX_CALL - 3)}...` : call;
+    out.push({ index: m.index, text, length: end - m.index });
+  }
   return out.sort((a, b) => a.index - b.index);
 }
