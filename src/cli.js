@@ -173,6 +173,7 @@ export async function run(argv) {
   // Targets that already got a "not checked" note; the empty-run warning
   // below only fires when some target has no explanation yet.
   let explained = 0;
+  const dirHits = [];
   for (const t of targets) {
     const abs = resolve(cwd, t);
     let st;
@@ -199,7 +200,12 @@ export async function run(argv) {
     // ("ok, 0 file(s) checked"). Say which glob took it; the exit code stays.
     const rel = project.toRel(abs);
     const hit = rel && !rel.startsWith("../") ? project.excludedBy(st.isDirectory() ? `${rel}/` : rel) : null;
-    if (hit) {
+    if (hit && st.isDirectory()) {
+      // A glob can match "dir/" without matching the files below it
+      // (**/theme/tokens* vs src/theme/tokens-v2/a.css), so decide after the
+      // walks, from what was actually collected.
+      dirHits.push({ t, abs, hit, project });
+    } else if (hit) {
       console.error(`no-hardcode: note: ${t} not checked: matches ${hit.label} glob "${hit.glob}".`);
       explained++;
     } else if (!st.isDirectory() && !LINTED_EXT.includes(extname(abs).toLowerCase())) {
@@ -208,6 +214,16 @@ export async function run(argv) {
     }
     if (st.isDirectory()) walk(abs, project);
     else addFile(abs, project);
+  }
+  for (const { t, abs, hit, project } of dirHits) {
+    let real = abs;
+    try {
+      real = realpathSync(abs);
+    } catch {}
+    const under = (base, list) => [...list].some((f) => f.startsWith(base + sep));
+    if (under(abs, project.files) || under(real, project.seen)) continue;
+    console.error(`no-hardcode: note: ${t} not checked: matches ${hit.label} glob "${hit.glob}".`);
+    explained++;
   }
 
   const problems = [];

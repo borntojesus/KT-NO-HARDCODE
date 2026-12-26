@@ -78,7 +78,10 @@ describe("cli", () => {
       r.stderr,
       /note: fixtures\/good\/src\/styles\/tokens not checked: matches default allow \(token files\) glob "\*\*\/tokens\/\*\*"/,
     );
-    assert.match(r.stderr, /note: fixtures\/good\/src\/app\/globals\.css not checked: matches noHardcode\.allow \(token files\) glob "src\/app\/globals\.css"/);
+    assert.match(
+      r.stderr,
+      /note: fixtures\/good\/src\/app\/globals\.css not checked: matches noHardcode\.allow \(token files\) glob "src\/app\/globals\.css"/,
+    );
     assert.doesNotMatch(r.stderr, /src\/components not checked/);
     assert.doesNotMatch(r.stdout, /ok, 0 file/);
   });
@@ -88,6 +91,34 @@ describe("cli", () => {
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.equal(JSON.parse(r.stdout).checked, 0);
     assert.match(r.stderr, /not checked/);
+  });
+
+  it("does not say a directory is skipped when its files are still linted", (t) => {
+    const dir = tempFixture(t);
+    writeFileSync(
+      join(dir, "package.json"),
+      JSON.stringify({ noHardcode: { ignore: ["**/legacy/"] } }),
+    );
+    // default allow "**/theme/tokens*" matches "src/theme/tokens-v2/" but not the files in it
+    mkdirSync(join(dir, "src/theme/tokens-v2"), { recursive: true });
+    writeFileSync(
+      join(dir, "src/theme/tokens-v2/a.css"),
+      ".a { color: #f00; }\n",
+    );
+    mkdirSync(join(dir, "src/legacy"), { recursive: true });
+    writeFileSync(
+      join(dir, "src/legacy/a.ts"),
+      'export const a = "#ff0000";\n',
+    );
+    for (const sub of ["src/theme/tokens-v2", "src/legacy"]) {
+      const r = run(join(dir, sub));
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.doesNotMatch(r.stderr, /not checked/);
+    }
+    // named twice, the second walk adds nothing new but the files are still checked
+    const r = run(join(dir, "src"), join(dir, "src/theme/tokens-v2"));
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.doesNotMatch(r.stderr, /not checked/);
   });
 
   it("does not print a note for a normal run", () => {
@@ -103,7 +134,10 @@ describe("cli", () => {
       writeFileSync(join(dir, "docs", "a.md"), "# hi\n");
       const r = run(dir);
       assert.equal(r.status, 0, r.stdout + r.stderr);
-      assert.match(r.stderr, /warning: no files to check in .* \(looked for \.js .*\.svelte outside the ignore\/allow globs\); check the path\./);
+      assert.match(
+        r.stderr,
+        /warning: no files to check in .* \(looked for \.js .*\.svelte outside the ignore\/allow globs\); check the path\./,
+      );
       assert.match(r.stdout, /ok, 0 file\(s\) checked/);
     });
 
@@ -114,8 +148,14 @@ describe("cli", () => {
       writeFileSync(join(dir, "Makefile"), "all:\n");
       const r = run(join(dir, "README.md"), join(dir, "Makefile"));
       assert.equal(r.status, 0, r.stdout + r.stderr);
-      assert.match(r.stderr, /README\.md not checked: \.md files are not linted \(supported: \.js /);
-      assert.match(r.stderr, /Makefile not checked: files without an extension are not linted/);
+      assert.match(
+        r.stderr,
+        /README\.md not checked: \.md files are not linted \(supported: \.js /,
+      );
+      assert.match(
+        r.stderr,
+        /Makefile not checked: files without an extension are not linted/,
+      );
       assert.doesNotMatch(r.stderr, /no files to check/);
     });
 
@@ -377,27 +417,51 @@ describe("cli", () => {
 
     it("tells a missing parser apart from a broken one", (t) => {
       const missing = runIn(astroProject(t), "--strict", "--format", "github");
-      assert.match(missing.stderr, /scripts\/markup skipped \(install astro-eslint-parser in the project\)/);
-      assert.match(missing.stdout, /not fully checked: install astro-eslint-parser in the project$/m);
+      assert.match(
+        missing.stderr,
+        /scripts\/markup skipped \(install astro-eslint-parser in the project\)/,
+      );
+      assert.match(
+        missing.stdout,
+        /not fully checked: install astro-eslint-parser in the project$/m,
+      );
 
       const dir = astroProject(t);
       const pkg = join(dir, "node_modules", "astro-eslint-parser");
       mkdirSync(pkg, { recursive: true });
-      writeFileSync(join(pkg, "package.json"), '{"name":"astro-eslint-parser","main":"x.js"}');
+      writeFileSync(
+        join(pkg, "package.json"),
+        '{"name":"astro-eslint-parser","main":"x.js"}',
+      );
       writeFileSync(join(pkg, "x.js"), 'throw new Error("broken parser");\n');
       const broken = runIn(dir, "--strict", "--format", "github");
       assert.equal(broken.status, 1, broken.stdout + broken.stderr);
-      assert.match(broken.stderr, /skipped \(astro-eslint-parser is installed but fails to load/);
-      assert.match(broken.stderr, /--strict: 1 \.astro file\(s\) not fully checked; astro-eslint-parser is installed but fails to load/);
-      assert.doesNotMatch(broken.stderr + broken.stdout, /install astro-eslint-parser in the project/);
-      assert.match(broken.stdout, /^::error title=no-hardcode --strict::.*fails to load/m);
+      assert.match(
+        broken.stderr,
+        /skipped \(astro-eslint-parser is installed but fails to load/,
+      );
+      assert.match(
+        broken.stderr,
+        /--strict: 1 \.astro file\(s\) not fully checked; astro-eslint-parser is installed but fails to load/,
+      );
+      assert.doesNotMatch(
+        broken.stderr + broken.stdout,
+        /install astro-eslint-parser in the project/,
+      );
+      assert.match(
+        broken.stdout,
+        /^::error title=no-hardcode --strict::.*fails to load/m,
+      );
     });
 
     it("says when the parser loads without parseForESLint", (t) => {
       const dir = astroProject(t);
       const pkg = join(dir, "node_modules", "astro-eslint-parser");
       mkdirSync(pkg, { recursive: true });
-      writeFileSync(join(pkg, "package.json"), '{"name":"astro-eslint-parser","type":"module","main":"x.js"}');
+      writeFileSync(
+        join(pkg, "package.json"),
+        '{"name":"astro-eslint-parser","type":"module","main":"x.js"}',
+      );
       writeFileSync(join(pkg, "x.js"), "export const version = 0;\n");
       const r = runIn(dir, "--strict");
       assert.equal(r.status, 1, r.stdout + r.stderr);
