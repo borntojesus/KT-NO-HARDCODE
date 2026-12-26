@@ -72,4 +72,20 @@ describe("cli first-run hints", () => {
     assert.equal(r.status, 0, r.stdout + r.stderr);
     assert.doesNotMatch(r.stderr, /hint:/);
   });
+
+  it("does not call a line with a custom property and a plain declaration a token file", (t) => {
+    const dir = project(t, { "src/one.css": ".a {\n  --gap: #fff; color: #000;\n}\n" });
+    const r = run(dir);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.doesNotMatch(r.stderr, /looks like a token file/);
+  });
+
+  it("hints a multi-line custom property and prints valid JSON for an odd file name", (t) => {
+    const dir = project(t, { 'src/a"b.css': ":root {\n  --x:\n    #fff;\n}\n" });
+    const r = run(dir);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    const entry = r.stderr.match(/"noHardcode": (\{ "allow": .* \})/)?.[1];
+    assert.ok(entry, r.stderr);
+    assert.deepEqual(JSON.parse(entry), { allow: ['src/a"b.css'] });
+  });
 });

@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
 import { dirname, extname, join, relative, resolve, sep } from "node:path";
 import picomatch from "picomatch";
+import postcss from "postcss";
 import { ESLint } from "eslint";
 import stylelint from "stylelint";
 import { createRecommended, createAstroConfig, resolveAstroParserInfo } from "./eslint/index.js";
@@ -314,7 +315,7 @@ export async function run(argv) {
     for (const h of tokenFileHints(problems)) {
       const pkg = relative(cwd, h.pkg) || h.pkg;
       console.error(
-        `no-hardcode: hint: ${relative(cwd, h.file) || h.file} looks like a token file (all ${h.count} finding(s) are custom property definitions); allow it in ${pkg}: "noHardcode": { "allow": ["${h.allow}"] }`,
+        `no-hardcode: hint: ${relative(cwd, h.file) || h.file} looks like a token file (all ${h.count} finding(s) are custom property definitions); allow it in ${pkg}: "noHardcode": { "allow": [${JSON.stringify(h.allow)}] }`,
       );
     }
     console.error(
@@ -347,13 +348,18 @@ function tokenFileHints(problems) {
     const project = list[0].project;
     if (!project || extname(file).toLowerCase() !== ".css") continue;
     if (!existsSync(join(project.root, "package.json"))) continue;
-    let lines;
+    // Match each finding to the declaration that holds it, so a line like
+    // `--gap: 1px; color: #000;` does not pass for a token definition.
+    const defs = [];
     try {
-      lines = readFileSync(file, "utf8").split(/\r?\n/);
+      postcss.parse(readFileSync(file, "utf8"), { from: file }).walkDecls((d) => {
+        if (d.prop.startsWith("--") && d.source?.start && d.source?.end) defs.push([d.source.start, d.source.end]);
+      });
     } catch {
       continue;
     }
-    const isDefinition = (p) => /^\s*--[\w-]+\s*:/.test(lines[p.line - 1] ?? "");
+    const before = (a, b) => a.line < b.line || (a.line === b.line && a.column <= b.column);
+    const isDefinition = (p) => defs.some(([start, end]) => before(start, p) && before(p, end));
     if (!list.every(isDefinition)) continue;
     hints.push({ file, allow: project.toRel(file), pkg: join(project.root, "package.json"), count: list.length });
   }
