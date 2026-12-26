@@ -1,5 +1,60 @@
 # Merge review 2026-12-25
 
+## Ninth review: `origin/mac/offload-r16-kt-no-hardcode-164011` (1785743)
+
+Independent review on `mac/offload-vr16-kt-no-hardcode-164642` (2026-12-26). Focus: the last unit of work,
+b59a7e6 (report column inside a string), 2346b1c (quote the whole colour call) and 1785743 (per-rule and suppressed
+counts). Most of the author's claims hold. Reports in `.tsx` and `.astro` point at the class or literal. That
+covers quoted, unquoted and template `class`, `class:list` object keys and inline `style`. Escapes (`\u0020`,
+`&amp;`, a line continuation) fall back to the string start. The text and JSON summaries count our disable comments
+and ignore other rules' comments. Exit codes are unchanged. Two defects in 2346b1c are fixed on this branch.
+
+### Defects fixed here
+
+1. **Distinct long colour calls merged into one finding** (2346b1c). `no-color-literal` deduped hits by message
+   text, and the text is cut at 48 characters. So two different calls in one string that share the first 45
+   characters produced one report, and the second hardcoded colour was never shown. Fix: dedupe by the full source
+   span. Test: `test/report-location.test.js` (two `rgba(...)` calls, two findings with their columns).
+2. **Quadratic paren scan** (2346b1c). `callEnd` scanned to the end of the string for every colour call. A string of
+   N unclosed calls took O(N²): 20000 × `rgb(` took 1 s, 50000 took several seconds. Fix: one stack pass
+   (`closingParens`) gives the same pairing in linear time. Tests in `test/shared-colors.test.js`: nested/unclosed
+   pairing stays the same, and 50000 unclosed calls finish under 1 s.
+
+Both new tests fail on 1785743 and pass with the fix.
+
+### Verdict
+
+MERGE: yes, with the fixes from this branch. Without them: no, because 2346b1c silently drops a real finding when
+two long calls share a prefix.
+
+### Checked by running
+
+- `pnpm install --frozen-lockfile`, `pnpm test`: 293/293 on 1785743, 296/296 with the fixes.
+- `node --check` on every `src/`, `bin/` and `test/` file: clean. No type check, lint script or build exist (plain ESM).
+- `--strict fixtures/good` exits 0, `fixtures/bad` exits 1. `git merge-tree` against `origin/main`: clean.
+  1785743 contains `mac/offload-vr15-kt-no-hardcode-150448`.
+- By hand, RuleTester with `astro-eslint-parser`: columns for `class="..."`, `class=flex-[2px]`, ``class={`...`}``,
+  `class:list` keys, `style="color: #fff"`, and the `&amp;` fallback are all correct.
+
+### Nits (not blocking)
+
+- Suppressed stylelint findings come from `r._postcssResult.stylelint.disabledWarnings`, a private field. If a
+  stylelint major drops it, the count silently becomes 0 (no crash). `test/cli-counts.test.js` would catch that.
+- `<!-- stylelint-disable-next-line -->` before an inline `style` in `.astro` does not suppress the finding. This
+  is a stylelint/postcss-html limitation that existed before this branch.
+- Two distinct colour calls in one string are now two findings; before 2346b1c they were one `rgb()`. Counts on
+  consumers may rise a little.
+
+### Not verified
+
+- CI on GitHub (not rerun). Windows. A real consumer run comparing `suppressed` with a grep of disable comments.
+
+### Merge order
+
+1. `mac/offload-vr16-kt-no-hardcode-164642` into `main` (contains r16 1785743, vr15 and all earlier branches).
+   Do not merge older branches separately.
+2. Bump `version` (0.2.0 suggested), tag, push the tag. The owner does this; a tag is never moved.
+
 ## Eighth review: `origin/mac/offload-r15-kt-no-hardcode-150003` (505fa08)
 
 Independent review on `mac/offload-vr15-kt-no-hardcode-150448` (2026-12-26). Focus: the last unit of work,
