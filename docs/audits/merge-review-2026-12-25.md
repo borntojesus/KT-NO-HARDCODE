@@ -1,5 +1,54 @@
 # Merge review 2026-12-25
 
+## Seventh review: `origin/mac/offload-r14-kt-no-hardcode-130549` (67ba6c3)
+
+Independent review on `mac/offload-vr14-kt-no-hardcode-130835` (2026-12-26). Focus: the last unit of work,
+67ba6c3 (first-run hints on stderr: token-file `allow` entry plus one fix line). The author's claims hold: hints go
+to stderr only in `--format text`, stdout and exit codes are unchanged, the path is relative to the nearest
+`package.json`, and the suggested entry makes the rerun pass (also for Next.js paths `[locale]`, `(site)`, `{a}`,
+`a!b`, `x*y`, checked by hand).
+
+### Verdict
+
+MERGE: yes, with the fix from this branch (5817354). Without it: no, because the hint can tell a user to allow a
+file that has a real finding.
+
+### Defects found and fixed
+
+- The token-file check looked only at whether the finding's line starts with `--name:`. A line such as
+  `--gap: #fff; color: #000;` passed, so a stylesheet with a plain `color: #000` was called a token file and the
+  hint said to allow it, hiding that finding. Fix: the file is parsed with postcss and each finding must sit inside a
+  custom property declaration (start to end), which also covers a value on the next line (`--x:\n  #fff;`).
+  Test: "does not call a line with a custom property and a plain declaration a token file", fails on 67ba6c3.
+- The allow entry was printed as `"${path}"`, so a file name with `"` or `\` gave invalid JSON. Fix:
+  `JSON.stringify`. Test: "hints a multi-line custom property and prints valid JSON for an odd file name", fails on 67ba6c3.
+
+### Checked by running
+
+- `pnpm install --frozen-lockfile`, `pnpm test`: 268/268 on 67ba6c3, 270/270 with the fix.
+- `node --check` on every `src/`, `bin/` and `test/` file: clean. No type check, lint script or build exist (plain ESM).
+- `fixtures/bad` exits 1 (one hint line on stderr, findings on stdout), `--strict fixtures/good` exits 0.
+  `git merge-tree` against `origin/main`: clean.
+- By hand: run from a subdirectory (`cd src/sub && no-hardcode .`) prints `allow it in ../../package.json` with the
+  entry relative to the package root, which is right.
+
+### Nits (not blocking)
+
+- The hint prints a whole `"noHardcode": { "allow": [...] }` object; a project that already has `allow` must add the
+  entry, not replace the key. The README wording is clear enough.
+- Only `.css` files get the token-file hint; `.astro`/`.vue` `<style>` blocks with `:root` tokens do not.
+
+### Not verified
+
+- Windows paths in the hint. CI on GitHub (not rerun).
+
+### Merge order
+
+1. `mac/offload-vr14-kt-no-hardcode-130835` into `main` (contains r14 67ba6c3, vr13, r13 and all earlier branches).
+   Do not merge r14 alone.
+2. Bump `version` (0.2.0 suggested: new stderr output, JSON `skipped` key, changed `cwd` meaning), tag, push the tag.
+   The owner does this; a tag is never moved.
+
 ## Sixth review: `origin/mac/offload-r13-kt-no-hardcode-115036` (70f8592)
 
 Independent review on `mac/offload-vr13-kt-no-hardcode-115540` (2026-12-26). Focus: the last unit of work,
