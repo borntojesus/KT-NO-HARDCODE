@@ -1,5 +1,55 @@
 # Merge review 2026-12-25
 
+## Third review: `origin/mac/offload-feat10-kt-no-hardcode-232211` (ac8dc51)
+
+Independent review on `mac/offload-verify10-kt-no-hardcode-072247` (2026-12-26). Focus: the last unit of
+work, 1d1a17b (symlinks, F14), 18d9015 (`createRecommended({ cwd })` basePath, F5), ac8dc51 (ESLint 9 CI job, F11).
+Everything before 2a5e49e was covered by the second review below.
+
+### Verdict
+
+MERGE: yes, with fix 14cdfd7 from this branch. Without it: no, because 1d1a17b let a symlink hide a real
+hardcoded colour (a false "ok").
+
+### Defect found and fixed
+
+- Symlink dedup ran before the `allow`/`ignore` filter, and the directory loop guard was global. A link
+  under an allowed path that is walked first claimed the real file or directory, then was dropped as
+  allowed, so the target was never linted. Reproduced: `src/a.tokens.ts -> components/Bad.tsx` and
+  `src/brand/tokens -> ../components` both gave "ok, 0 file(s) checked", exit 0, with `#ff0000` in
+  `Bad.tsx`. Same with a file link under a user `ignore` glob.
+- Fix (14cdfd7): excluded paths are dropped before they claim a real path; the loop guard only tracks the
+  ancestors of the current branch. Three tests in `test/cli-symlinks.test.js`: fail 3/3 on ac8dc51, pass after.
+
+### Checked by running
+
+- `pnpm install --frozen-lockfile`, `pnpm test`: 239/239 on ac8dc51, 242/242 with the fix.
+- `node --check` on all `src/`, `bin/`, `test/` files: clean. No type check, lint script or build exist (plain ESM JS).
+- `fixtures/bad` exits 1, `pnpm run lint:fixtures` (`--strict fixtures/good`) exits 0.
+- ESLint 9 in a scratch copy (`pnpm add eslint@^9.30`, resolved 9.39.5): 242/242, `fixtures/bad` exits 1.
+- Break attempts that held: mutual directory links `a/lb -> ../b`, `b/la -> ../a` terminate (1 file, 0.4 s);
+  loops to an ancestor, broken links, and the monorepo `basePath` tests behave as the author said.
+
+### Not verified
+
+- The CI matrix on GitHub (nothing pushed to main, no PR). ESLint 9.0 to 9.29 not rerun here.
+- Editors (VS Code ESLint) with the per-package `cwd` config.
+- Pathological symlink graphs: a directory reachable through many links is now walked once per path
+  (files are still checked once), which costs time on big link farms.
+
+### Risks for consumers
+
+- `createRecommended({ cwd })` / `createAstroConfig({ cwd })` now need ESLint 9.30+ (`basePath`), and files
+  outside that package are no longer matched by that entry. Anyone who relied on one `cwd` entry for the whole repo must add one entry per package.
+- The CI job mutates `package.json`/lockfile with `pnpm add` on the ESLint 9 leg; harmless on a runner, never commit from it.
+
+### Merge order
+
+1. `mac/offload-verify10-kt-no-hardcode-072247` into `main` (it contains feat10 ac8dc51 plus fix 14cdfd7, and
+   all earlier branches: feat8, verify8, feat5, check4, pass3, `fix-false-positives`, runbook). Do not merge
+   feat10 alone.
+2. Bump `version` to 0.1.1 (or 0.2.0, since `cwd` changed meaning), tag, push the tag. The owner does this; tags are never moved.
+
 ## Second review: `origin/mac/offload-feat8-kt-no-hardcode-150415` (fe4eaac)
 
 Independent review on `mac/offload-verify8-kt-no-hardcode-155835`. Focus: the last unit of work,
