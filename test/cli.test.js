@@ -95,6 +95,58 @@ describe("cli", () => {
     assert.doesNotMatch(r.stderr, /not checked/);
   });
 
+  describe("empty runs", () => {
+    it("warns when a directory holds nothing to lint, exit code stays 0", (t) => {
+      const dir = tempFixture(t);
+      writeFileSync(join(dir, "package.json"), "{}");
+      mkdirSync(join(dir, "docs"));
+      writeFileSync(join(dir, "docs", "a.md"), "# hi\n");
+      const r = run(dir);
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.match(r.stderr, /warning: no files to check in .* \(looked for \.js .*\.svelte outside the ignore\/allow globs\); check the path\./);
+      assert.match(r.stdout, /ok, 0 file\(s\) checked/);
+    });
+
+    it("notes a named file of an unsupported type instead of the generic warning", (t) => {
+      const dir = tempFixture(t);
+      writeFileSync(join(dir, "package.json"), "{}");
+      writeFileSync(join(dir, "README.md"), "# hi\n");
+      writeFileSync(join(dir, "Makefile"), "all:\n");
+      const r = run(join(dir, "README.md"), join(dir, "Makefile"));
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.match(r.stderr, /README\.md not checked: \.md files are not linted \(supported: \.js /);
+      assert.match(r.stderr, /Makefile not checked: files without an extension are not linted/);
+      assert.doesNotMatch(r.stderr, /no files to check/);
+    });
+
+    it("does not add the warning when every target already has a note", () => {
+      const r = run("fixtures/good/src/generated");
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.match(r.stderr, /not checked: matches noHardcode\.ignore/);
+      assert.doesNotMatch(r.stderr, /no files to check/);
+    });
+
+    it("warns when one of several targets is empty but nothing was checked", (t) => {
+      const dir = tempFixture(t);
+      writeFileSync(join(dir, "package.json"), "{}");
+      const r = run("fixtures/good/src/generated", dir);
+      assert.match(r.stderr, /no files to check/);
+    });
+
+    it("keeps JSON on stdout clean", (t) => {
+      const dir = tempFixture(t);
+      writeFileSync(join(dir, "package.json"), "{}");
+      const r = run("--format", "json", dir);
+      assert.equal(r.status, 0, r.stdout + r.stderr);
+      assert.equal(JSON.parse(r.stdout).checked, 0);
+      assert.match(r.stderr, /no files to check/);
+    });
+
+    it("stays quiet when files were checked", () => {
+      assert.doesNotMatch(run("fixtures/good").stderr, /no files to check/);
+    });
+  });
+
   it("skips explicitly named output even when it contains a package.json", (t) => {
     const dir = tempFixture(t);
     const out = join(dir, "dist");

@@ -99,7 +99,10 @@ A path you name on the command line that one of these, or a `noHardcode`
 `allow`/`ignore` glob, excludes is not checked; the CLI prints a note on stderr
 with the glob that matched (for example
 `note: src/styles/tokens not checked: matches default allow (token files) glob "**/tokens/**"`).
-The exit code does not change.
+The same note names a file you pass whose type is not linted (for example
+`.md`). When nothing at all was checked and no note explains why (an empty or
+wrong folder in a CI step), a warning `no files to check in <paths>` goes to
+stderr. The exit code does not change in either case.
 
 `--format github` prints each finding as a `::error file=...,line=...` annotation
 so it shows on the pull request diff.

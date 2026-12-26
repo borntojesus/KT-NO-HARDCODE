@@ -10,6 +10,7 @@ import { DEFAULT_ALLOW, DEFAULT_IGNORE, findPackageRoot, loadProjectConfig } fro
 const JS_EXT = new Set([".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts"]);
 const CSS_EXT = new Set([".css"]);
 const HTML_EXT = new Set([".astro", ".vue", ".html", ".svelte"]);
+const LINTED_EXT = [...JS_EXT, ...CSS_EXT, ...HTML_EXT];
 const RULE_PREFIXES = ["no-hardcode/", "color-no-hex", "function-disallowed-list", "color-named"];
 
 const HELP = `Usage: no-hardcode [paths...]
@@ -19,7 +20,8 @@ arbitrary Tailwind values, no raw font families. Default path is ".".
 Reads "noHardcode": { "allow": [...], "ignore": [...] } from the nearest package.json.
 Options: -h, --help; -v, --version; --format text|github|json (github prints ::error annotations, json one document);
   --strict  exit 1 when .astro scripts/markup are skipped (astro-eslint-parser missing).
-Exit code 0 clean, 1 problems found, 2 usage error or path not found.`;
+Exit code 0 clean, 1 problems found, 2 usage error or path not found.
+Notes (a named path not checked, and why) and warnings go to stderr.`;
 
 // Add a file once, by its real path, so a symlink and its target are not
 // linted twice. The path that was found (link or file) is what gets reported.
@@ -168,6 +170,9 @@ export async function run(argv) {
   // ESLint ignores paths outside its cwd. Each target needs its own package's
   // config, even when other packages were named on the same command line.
   const projects = new Map();
+  // Targets that already got a "not checked" note; the empty-run warning
+  // below only fires when some target has no explanation yet.
+  let explained = 0;
   for (const t of targets) {
     const abs = resolve(cwd, t);
     let st;
@@ -183,6 +188,7 @@ export async function run(argv) {
     if (defaultIgnored(path)) {
       const hit = excludedBy(path, DEFAULT_IGNORE, []);
       console.error(`no-hardcode: note: ${t} not checked: matches default ignore glob "${hit?.glob ?? "?"}".`);
+      explained++;
       continue;
     }
     const dir = st.isDirectory() ? abs : dirname(abs);
@@ -193,7 +199,13 @@ export async function run(argv) {
     // ("ok, 0 file(s) checked"). Say which glob took it; the exit code stays.
     const rel = project.toRel(abs);
     const hit = rel && !rel.startsWith("../") ? project.excludedBy(st.isDirectory() ? `${rel}/` : rel) : null;
-    if (hit) console.error(`no-hardcode: note: ${t} not checked: matches ${hit.label} glob "${hit.glob}".`);
+    if (hit) {
+      console.error(`no-hardcode: note: ${t} not checked: matches ${hit.label} glob "${hit.glob}".`);
+      explained++;
+    } else if (!st.isDirectory() && !LINTED_EXT.includes(extname(abs).toLowerCase())) {
+      console.error(`no-hardcode: note: ${t} not checked: ${extname(abs) ? `${extname(abs)} files are` : "files without an extension are"} not linted (supported: ${LINTED_EXT.join(" ")}).`);
+      explained++;
+    }
     if (st.isDirectory()) walk(abs, project);
     else addFile(abs, project);
   }
@@ -207,6 +219,13 @@ export async function run(argv) {
     checked += r.checked;
     skipped += r.skipped;
     if (r.reason) reasons.add(r.reason);
+  }
+  // A CI step pointed at the wrong folder used to pass with only
+  // "ok, 0 file(s) checked". Warn on stderr; the exit code stays 0.
+  if (checked === 0 && explained < targets.length) {
+    console.error(
+      `no-hardcode: warning: no files to check in ${targets.join(" ")} (looked for ${LINTED_EXT.join(" ")} outside the ignore/allow globs); check the path.`,
+    );
   }
   // --strict: unchecked .astro markup is a failure, not a warning.
   const strictFail = strict && skipped > 0;

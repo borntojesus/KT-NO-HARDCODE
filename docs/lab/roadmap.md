@@ -28,3 +28,9 @@ Sixth pass 2026-12-25: three audit items closed, none needed an owner call.
 - F5: `createRecommended({ cwd })` / `createAstroConfig({ cwd })` now set ESLint `basePath` to the package root, so a monorepo root config can hold one entry per package. Before, the package's `allow`/`ignore` globs were resolved against the monorepo root and never matched (test proves it on the old code). The import-time `configs.*` stay as they were (named ESM exports cannot be lazy) and are documented as cwd-bound.
 - Step 10, ESLint 9 part (F11): CI matrix `eslint: ["10", "9"]`; locally the full suite passes on ESLint 9.30.0 and 9.39.5. ESLint 9.0 to 9.29 reject `basePath`, so the `cwd` form needs 9.30+ (README says so).
 Open: F4 (spaced `#1234`), F7 (`tenant*`), F10 (peer dependencies, install weight), `--strict` as default (F2), tag `v0.1.1`; the matrix has not run on GitHub yet.
+
+Seventh pass 2026-12-26: the open items (F4, F7, F10, `--strict` default, tag) all need the owner, so this pass deepened the main CLI flow instead. Exit codes did not change.
+- A path named on the command line that a glob excludes prints `note: <path> not checked: matches <default|noHardcode.> <ignore|allow> glob "..."` on stderr. Before this, the run printed only "ok, 0 file(s) checked" (the merge review nit).
+- The `.astro` warning, the `--strict` line and the `::error` annotation now say whether `astro-eslint-parser` is missing, installed but failing to load, or loaded without `parseForESLint`. Before this, they always said "install" (the merge review nit). `importFromProjectDetailed` and `resolveAstroParserInfo` were added, and the old functions are unchanged.
+- Empty runs: a named file of an unlinted type (`.md`) gets a note. A run that checks nothing and has no note to explain it warns `no files to check in <paths>`.
+- Measured, not built: running ESLint and stylelint in parallel. 600 files take about 0.5 s wall time, so there is nothing to gain.
