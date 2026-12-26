@@ -25,39 +25,50 @@ Exit code 0 clean, 1 problems found, 2 usage error or path not found.`;
 // linted twice. The path that was found (link or file) is what gets reported.
 // A path excluded by ignore/allow globs is dropped before it claims the real
 // file, so a link under tokens/ cannot hide the component it points to.
+// Returns false when the path was excluded, so the caller knows its directory
+// walk did not claim every real file below it.
 function addFile(abs, project) {
   const rel = project.toRel(abs);
-  if (project.ignored(rel) || project.allowed(rel)) return;
+  if (project.ignored(rel) || project.allowed(rel)) return false;
   let real;
   try {
     real = realpathSync(abs);
   } catch {
-    return;
+    return true;
   }
-  if (project.seen.has(real)) return;
+  if (project.seen.has(real)) return true;
   project.seen.add(real);
   project.files.add(abs);
+  return true;
 }
 
 // `ancestors` holds the real paths of the directories above this one, so a
 // symlinked directory that points back up the tree is not walked again. It is
 // per branch on purpose: a directory reached first through an allowed path
 // (src/brand/tokens -> ../components) must still be walked by its own path.
+// `project.covered` holds real directories whose walk excluded nothing: every
+// real file below them is already claimed, so another path to them adds
+// nothing. Without it, a ladder of links (each dir has two links to the next)
+// is walked 2^depth times. An entry excluded by a `**/...` glob that matches its
+// bare name is excluded under every path, so it does not count (otherwise a
+// dist/ in each linked dir would bring the blow-up back). Returns whether this
+// walk excluded nothing that another path could include.
 function walk(dir, project, ancestors = new Set()) {
   let real;
   try {
     real = realpathSync(dir);
   } catch {
-    return;
+    return true;
   }
-  if (ancestors.has(real)) return;
+  if (ancestors.has(real) || project.covered.has(real)) return true;
   const below = new Set(ancestors).add(real);
   let entries;
   try {
     entries = readdirSync(dir, { withFileTypes: true });
   } catch {
-    return;
+    return true;
   }
+  let complete = true;
   for (const e of entries) {
     const abs = join(dir, e.name);
     let isDir = e.isDirectory();
@@ -73,11 +84,15 @@ function walk(dir, project, ancestors = new Set()) {
       }
     }
     if (isDir) {
-      if (!project.ignored(`${project.toRel(abs)}/`)) walk(abs, project, below);
+      if (project.ignored(`${project.toRel(abs)}/`)) {
+        if (!project.excludedAnywhere(`${e.name}/`)) complete = false;
+      } else if (!walk(abs, project, below)) complete = false;
     } else if (isFile) {
-      addFile(abs, project);
+      if (!addFile(abs, project) && !project.excludedAnywhere(e.name)) complete = false;
     }
   }
+  if (complete) project.covered.add(real);
+  return complete;
 }
 
 function createProject(root) {
@@ -86,9 +101,15 @@ function createProject(root) {
     root,
     files: new Set(),
     seen: new Set(),
+    covered: new Set(),
     toRel: (abs) => relative(root, abs).split(sep).join("/"),
     ignored: picomatch(ignore, { dot: true }),
     allowed: picomatch(allow, { dot: true }),
+    // Only globs that start with **/ match an entry by its name wherever it is.
+    excludedAnywhere: picomatch(
+      [...ignore, ...allow].filter((g) => g.startsWith("**/")),
+      { dot: true },
+    ),
   };
 }
 

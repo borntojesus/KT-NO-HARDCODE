@@ -117,4 +117,26 @@ describe("cli symlinks", () => {
     assert.equal(r.status, 1, r.stdout + r.stderr);
     assert.deepEqual(JSON.parse(r.stdout).problems.map((p) => p.file), ["src/components/Bad.tsx"]);
   });
+
+  it("a ladder of directory links is walked once per real directory", (t) => {
+    const dir = project(t);
+    const depth = 20;
+    for (let i = 0; i <= depth; i++) {
+      // an ignored dist/ and an allowed *.tokens.ts in every level must not
+      // make the directory count as incomplete
+      mkdirSync(join(dir, `src/d${i}/dist`), { recursive: true });
+      writeFileSync(join(dir, `src/d${i}/dist/x.js`), 'export const a = "#000000";\n');
+      writeFileSync(join(dir, `src/d${i}/a.tokens.ts`), 'export const a = "#000000";\n');
+    }
+    for (let i = 0; i < depth; i++) {
+      symlinkSync(join(dir, `src/d${i + 1}`), join(dir, `src/d${i}/a`), "dir");
+      symlinkSync(join(dir, `src/d${i + 1}`), join(dir, `src/d${i}/b`), "dir");
+    }
+    writeFileSync(join(dir, `src/d${depth}/Bad.tsx`), 'export const a = "#ff0000";\n');
+    // 2^20 paths: without the covered-directory memo this runs for hours.
+    const r = spawnSync(process.execPath, [bin, "--format", "json", "."], { cwd: dir, encoding: "utf8", timeout: 30000 });
+    assert.equal(r.signal, null, "walk did not finish in 30 s");
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.equal(JSON.parse(r.stdout).problems.length, 1);
+  });
 });
