@@ -17,6 +17,12 @@ tsx.run("no-color-literal location", colorRule, {
     },
     { code: "const t = `p-4 ${x} bg-[#123456]`;", filename: file, errors: [at("color", 1, 25, 32)] },
     { code: "const t = `\n  border: 1px solid #ccc\n`;", filename: file, errors: [at("color", 2, 21, 25)] },
+    // Two long calls cut to the same message text are still two findings.
+    {
+      code: `const c = "rgba(100, 100, 100, 0.12345678901234567890123456789) rgba(100, 100, 100, 0.12345678901234567890123456788)";`,
+      filename: file,
+      errors: [at("color", 1, 12, 64), at("color", 1, 65, 117)],
+    },
     // The   escape shifts source offsets, so the whole string is reported.
     { code: `const c = "a\\u0020#fff";`, filename: file, errors: [at("color", 1, 11, 24)] },
   ],

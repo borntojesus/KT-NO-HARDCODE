@@ -21,21 +21,25 @@ const FN_RE = new RegExp(`(?<![\\w-])(${COLOR_FUNCTIONS.join("|")})\\(`, "gi");
 // Longest colour call shown whole in a message; longer ones are cut with "...".
 const MAX_CALL = 48;
 
-// End of the call that opens at `open` (index of "("), or -1 when the string
-// ends first (a template quasi such as `rgb(${r}, 0, 0)`).
-function callEnd(str, open) {
-  let depth = 0;
-  for (let i = open; i < str.length; i++) {
-    if (str[i] === "(") depth++;
-    else if (str[i] === ")" && --depth === 0) return i + 1;
+// End (index after ")") of every "(" in `str`, -1 when the string ends before
+// it closes (a template quasi such as `rgb(${r}, 0, 0)`). One pass, so a string
+// with many unclosed calls stays linear.
+function closingParens(str) {
+  const ends = new Map();
+  const open = [];
+  for (let i = 0; i < str.length; i++) {
+    if (str[i] === "(") open.push(i);
+    else if (str[i] === ")" && open.length) ends.set(open.pop(), i + 1);
   }
-  return -1;
+  for (const i of open) ends.set(i, -1);
+  return ends;
 }
 
 /**
  * Find colour literals in a string. Returns [{ index, length, text }]:
  * `length` covers the hex literal or the whole call (only "rgb(" when the
- * call is not closed in this string), `text` is what a message shows.
+ * call is not closed in this string), `text` is what a message shows (long
+ * calls cut, so two hits can share it: compare the source span, not `text`).
  */
 export function findColorLiterals(str) {
   const out = [];
@@ -49,8 +53,10 @@ export function findColorLiterals(str) {
     );
   }
   for (const m of str.matchAll(HEX_RE)) out.push({ index: m.index, text: m[0], length: m[0].length });
+  let ends;
   for (const m of str.matchAll(FN_RE)) {
-    const end = callEnd(str, m.index + m[0].length - 1);
+    ends ??= closingParens(str);
+    const end = ends.get(m.index + m[0].length - 1);
     if (end < 0) {
       out.push({ index: m.index, text: `${m[1]}()`, length: m[0].length });
       continue;

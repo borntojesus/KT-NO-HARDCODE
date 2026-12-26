@@ -44,4 +44,13 @@ describe("findColorLiterals call text", () => {
     assert.ok(hit.text.endsWith("...") && hit.text.length === 48);
     assert.ok(hit.length > 48);
   });
+  it("matches nested and unclosed calls like a paren scan", () => {
+    const hits = findColorLiterals("rgb( hsl(from rgb(1 2 3) h s l)");
+    assert.deepEqual(hits.map((h) => h.text), ["rgb()", "hsl(from rgb(1 2 3) h s l)", "rgb(1 2 3)"]);
+  });
+  it("stays linear on a string of many unclosed calls", () => {
+    const start = performance.now();
+    assert.equal(findColorLiterals("rgb(".repeat(50000)).length, 50000);
+    assert.ok(performance.now() - start < 1000, "took over a second");
+  });
 });

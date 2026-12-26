@@ -19,8 +19,10 @@ export default {
     return stringVisitor((node, text) => {
       const seen = new Set();
       for (const hit of findColorLiterals(text)) {
-        if (seen.has(hit.text)) continue;
-        seen.add(hit.text);
+        // Dedupe by the full source span: long calls share a cut message text.
+        const key = text.slice(hit.index, hit.index + hit.length);
+        if (seen.has(key)) continue;
+        seen.add(key);
         context.report({
           node,
           loc: locInString(context.sourceCode, node, text, hit.index, hit.length),
