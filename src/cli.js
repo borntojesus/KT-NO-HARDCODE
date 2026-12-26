@@ -309,6 +309,18 @@ export async function run(argv) {
   if (strictFail && format === "github") {
     console.log(`::error title=no-hardcode --strict::${skipped} .astro file(s) not fully checked: ${fix}`);
   }
+  if (problems.length && format === "text") {
+    // First-run guidance on stderr, so stdout stays file:line:col only.
+    for (const h of tokenFileHints(problems)) {
+      const pkg = relative(cwd, h.pkg) || h.pkg;
+      console.error(
+        `no-hardcode: hint: ${relative(cwd, h.file) || h.file} looks like a token file (all ${h.count} finding(s) are custom property definitions); allow it in ${pkg}: "noHardcode": { "allow": ["${h.allow}"] }`,
+      );
+    }
+    console.error(
+      "no-hardcode: hint: use token utilities (bg-primary, p-4) or var(--token) in components; keep literals in token files (see \"Token files and the noHardcode key\" in the no-hardcode README).",
+    );
+  }
   if (problems.length) {
     console.log(`\nno-hardcode: ${problems.length} problem(s) in ${new Set(problems.map((p) => p.file)).size} file(s), ${checked} file(s) checked.`);
     return 1;
@@ -321,7 +333,35 @@ export async function run(argv) {
   return 0;
 }
 
-async function lintProject({ root, files, toRel, ignored, allowed }, problems) {
+// A CSS file whose every finding sits on a custom property definition
+// (`--brand: #0d8275;` in :root or a Tailwind v4 @theme) is a token file, the
+// usual cause of a long first run. Name the allow entry that fixes it.
+function tokenFileHints(problems) {
+  const byFile = new Map();
+  for (const p of problems) {
+    if (!byFile.has(p.file)) byFile.set(p.file, []);
+    byFile.get(p.file).push(p);
+  }
+  const hints = [];
+  for (const [file, list] of byFile) {
+    const project = list[0].project;
+    if (!project || extname(file).toLowerCase() !== ".css") continue;
+    if (!existsSync(join(project.root, "package.json"))) continue;
+    let lines;
+    try {
+      lines = readFileSync(file, "utf8").split(/\r?\n/);
+    } catch {
+      continue;
+    }
+    const isDefinition = (p) => /^\s*--[\w-]+\s*:/.test(lines[p.line - 1] ?? "");
+    if (!list.every(isDefinition)) continue;
+    hints.push({ file, allow: project.toRel(file), pkg: join(project.root, "package.json"), count: list.length });
+  }
+  return hints;
+}
+
+async function lintProject(project, problems) {
+  const { root, files, toRel, ignored, allowed } = project;
   const js = [];
   const css = [];
   const astro = [];
@@ -367,6 +407,7 @@ async function lintProject({ root, files, toRel, ignored, allowed }, problems) {
           column: m.column ?? 0,
           rule: m.ruleId ?? "parse-error",
           message: m.message,
+          project,
         });
       }
     }
@@ -393,6 +434,7 @@ async function lintProject({ root, files, toRel, ignored, allowed }, problems) {
           column: w.column,
           rule: w.rule,
           message: w.text.replace(` (${w.rule})`, ""),
+          project,
         });
       }
     }

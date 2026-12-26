@@ -104,6 +104,14 @@ The same note names a file you pass whose type is not linted (for example
 wrong folder in a CI step), a warning `no files to check in <paths>` goes to
 stderr. The exit code does not change in either case.
 
+On a failing run in the default text format, hints go to stderr (stdout keeps
+only `file:line:col` lines). A `.css` file whose findings are all custom property
+definitions (`--brand: #0d8275;` in `:root` or a Tailwind v4 `@theme`) is named
+as a likely token file with the exact entry to add, for example
+`hint: src/app/globals.css looks like a token file (all 2 finding(s) are custom property definitions); allow it in package.json: "noHardcode": { "allow": ["src/app/globals.css"] }`.
+One more line says how to fix the rest. `--format github` and `--format json`
+print no hints.
+
 `--format github` prints each finding as a `::error file=...,line=...` annotation
 so it shows on the pull request diff.
 
