@@ -1,5 +1,50 @@
 # Merge review 2026-12-25
 
+## Fourth review: `origin/mac/offload-r11-kt-no-hardcode-084204` (c1e046c)
+
+Independent review on `mac/offload-vr11-kt-no-hardcode-084505` (2026-12-26). Focus: the last unit of work
+over `origin/main`: 14cdfd7 (excluded symlinks no longer hide targets), 86c6241 (drop `isTokenFontFamily`
+re-export), 17c65a0 and c1e046c (docs).
+
+### Verdict
+
+MERGE: yes, with the fix from this branch. Without it: no, because 14cdfd7 made the walk exponential.
+
+### Defect found and fixed
+
+- 14cdfd7 replaced the global "directory already walked" guard with a per-branch ancestor set. That fixed
+  the hidden-target bug, but now every distinct path to a directory is walked. A ladder of directory links
+  (each `dN` has `a` and `b` linking to `dN+1`) took 4.3 s at depth 12, 10.7 s at 14, 50 s at 16, and depth 18
+  did not finish; on `main` the same tree is linear. Repos with link farms would hang CI.
+- Fix: `project.covered` remembers real directories whose walk excluded nothing, and those are not walked
+  again (every real file below them is already claimed). An entry excluded by a `**/...` glob that matches its
+  bare name (`dist/`, `node_modules/`, `*.tokens.ts`) is excluded under every path, so it does not mark the
+  directory incomplete; without that rule a `dist/` in each level brought the blow-up back (47.9 s at depth 16).
+  Depth 16 now takes 0.3 s; the three hidden-target tests from 14cdfd7 still pass.
+- Test: "a ladder of directory links is walked once per real directory" (depth 20 with `dist/` and
+  `a.tokens.ts` in every level, 30 s timeout). It fails on c1e046c and on the first half of the fix, passes now.
+
+### Checked by running
+
+- `pnpm install --frozen-lockfile`, `pnpm test`: 242/242 on c1e046c, 243/243 with the fix.
+- `node --check` on every `src/`, `bin/`, `test/` file: clean. No type check, lint script or build exist.
+- `fixtures/bad` exits 1, `--strict fixtures/good` exits 0.
+- `src/brand/tokens -> ../components` with the bad file one level deeper (`components/ui/Bad.tsx`): reported.
+- 86c6241: nothing imports `isTokenFontFamily` from the rule file and the rule file is not in `exports`;
+  `./stylelint-plugin` still re-exports it. Safe.
+
+### Not verified
+
+- CI on GitHub and ESLint 9 (not rerun on this branch). Editors.
+- Directories reached through several paths where a path-dependent glob (`{build,out,public}/**`, a user
+  glob without a leading `**/`) drops something are still walked once per path. That needs both a link farm
+  and such a glob inside it; no realistic layout was found, but it is not bounded.
+
+### Merge order
+
+1. `mac/offload-vr11-kt-no-hardcode-084505` into `main` (contains r11 c1e046c plus this fix). Do not merge r11 alone.
+2. Bump `version` and tag (owner; never move a tag).
+
 ## Third review: `origin/mac/offload-feat10-kt-no-hardcode-232211` (ac8dc51)
 
 Independent review on `mac/offload-verify10-kt-no-hardcode-072247` (2026-12-26). Focus: the last unit of
