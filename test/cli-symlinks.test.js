@@ -83,4 +83,38 @@ describe("cli symlinks", () => {
     const r = spawnSync(process.execPath, [bin, "--format", "json", "vendor"], { cwd: dir, encoding: "utf8" });
     assert.equal(r.status, 0, r.stdout + r.stderr);
   });
+
+  it("a file link under an allowed path does not hide its target", (t) => {
+    const dir = project(t);
+    mkdirSync(join(dir, "src/components"), { recursive: true });
+    writeFileSync(join(dir, "src/components/Bad.tsx"), 'export const a = "#ff0000";\n');
+    // a.tokens.ts sorts before components/ and matches the default allow globs
+    symlinkSync(join(dir, "src/components/Bad.tsx"), join(dir, "src/a.tokens.ts"));
+    const r = lint(dir);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout).problems.map((p) => p.file), ["src/components/Bad.tsx"]);
+  });
+
+  it("a directory link under an allowed path does not hide the real directory", (t) => {
+    const dir = project(t);
+    mkdirSync(join(dir, "src/components"), { recursive: true });
+    mkdirSync(join(dir, "src/brand"));
+    writeFileSync(join(dir, "src/components/Bad.tsx"), 'export const a = "#ff0000";\n');
+    // src/brand/tokens/** is allowed and brand/ is walked before components/
+    symlinkSync(join(dir, "src/components"), join(dir, "src/brand/tokens"), "dir");
+    const r = lint(dir);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout).problems.map((p) => p.file), ["src/components/Bad.tsx"]);
+  });
+
+  it("a file link under a user ignore glob does not hide its target", (t) => {
+    const dir = project(t);
+    writeFileSync(join(dir, "package.json"), JSON.stringify({ noHardcode: { ignore: ["src/a-*.tsx"] } }));
+    mkdirSync(join(dir, "src/components"), { recursive: true });
+    writeFileSync(join(dir, "src/components/Bad.tsx"), 'export const a = "#ff0000";\n');
+    symlinkSync(join(dir, "src/components/Bad.tsx"), join(dir, "src/a-alias.tsx"));
+    const r = lint(dir);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.deepEqual(JSON.parse(r.stdout).problems.map((p) => p.file), ["src/components/Bad.tsx"]);
+  });
 });

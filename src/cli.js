@@ -23,7 +23,11 @@ Exit code 0 clean, 1 problems found, 2 usage error or path not found.`;
 
 // Add a file once, by its real path, so a symlink and its target are not
 // linted twice. The path that was found (link or file) is what gets reported.
+// A path excluded by ignore/allow globs is dropped before it claims the real
+// file, so a link under tokens/ cannot hide the component it points to.
 function addFile(abs, project) {
+  const rel = project.toRel(abs);
+  if (project.ignored(rel) || project.allowed(rel)) return;
   let real;
   try {
     real = realpathSync(abs);
@@ -35,16 +39,19 @@ function addFile(abs, project) {
   project.files.add(abs);
 }
 
-function walk(dir, project) {
+// `ancestors` holds the real paths of the directories above this one, so a
+// symlinked directory that points back up the tree is not walked again. It is
+// per branch on purpose: a directory reached first through an allowed path
+// (src/brand/tokens -> ../components) must still be walked by its own path.
+function walk(dir, project, ancestors = new Set()) {
   let real;
   try {
     real = realpathSync(dir);
   } catch {
     return;
   }
-  // A symlinked directory that points back up the tree would loop forever.
-  if (project.dirs.has(real)) return;
-  project.dirs.add(real);
+  if (ancestors.has(real)) return;
+  const below = new Set(ancestors).add(real);
   let entries;
   try {
     entries = readdirSync(dir, { withFileTypes: true });
@@ -66,7 +73,7 @@ function walk(dir, project) {
       }
     }
     if (isDir) {
-      if (!project.ignored(`${project.toRel(abs)}/`)) walk(abs, project);
+      if (!project.ignored(`${project.toRel(abs)}/`)) walk(abs, project, below);
     } else if (isFile) {
       addFile(abs, project);
     }
@@ -79,7 +86,6 @@ function createProject(root) {
     root,
     files: new Set(),
     seen: new Set(),
-    dirs: new Set(),
     toRel: (abs) => relative(root, abs).split(sep).join("/"),
     ignored: picomatch(ignore, { dot: true }),
     allowed: picomatch(allow, { dot: true }),
