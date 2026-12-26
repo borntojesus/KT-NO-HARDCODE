@@ -211,8 +211,10 @@ Extend per project in `package.json` (globs relative to that package.json):
 
 The CLI uses the nearest `package.json` for each file it lints, so running it
 from a monorepo root still honours each package's own `noHardcode`; the globs
-of the packages above it (where the walk started) apply as well. A file named
-by several overlapping paths is reported once. With no paths it starts in the working directory, as do `configs.recommended`
+of the packages above it (where the walk started, or any other named path's
+package that contains it) apply as well, so `no-hardcode . packages/ui` skips
+what `no-hardcode .` skips. A file named by several overlapping paths is
+reported once. With no paths it starts in the working directory, as do `configs.recommended`
 and the stylelint config.
 
 For a rare, justified exception use the usual comments:

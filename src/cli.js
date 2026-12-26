@@ -192,6 +192,23 @@ export async function run(argv) {
   // below only fires when some target has no explanation yet.
   let explained = 0;
   const dirHits = [];
+  // Package roots of every target. A target inside another target's package
+  // also gets that package's globs, so `. packages/ui` excludes what `.` does.
+  const targetRoots = new Set();
+  for (const t of targets) {
+    try {
+      const abs = resolve(cwd, t);
+      const dir = statSync(abs).isDirectory() ? abs : dirname(abs);
+      targetRoots.add(findPackageRoot(dir) ?? dir);
+    } catch {}
+  }
+  const chainFor = (root) => [
+    ...[...targetRoots]
+      .filter((r) => r !== root && root.startsWith(r.endsWith(sep) ? r : r + sep))
+      .sort((a, b) => a.length - b.length)
+      .map(ctx.project),
+    ctx.project(root),
+  ];
   for (const t of targets) {
     const abs = resolve(cwd, t);
     let st;
@@ -212,16 +229,20 @@ export async function run(argv) {
     }
     const dir = st.isDirectory() ? abs : dirname(abs);
     const root = findPackageRoot(dir) ?? dir;
-    const project = ctx.project(root);
+    const chain = chainFor(root);
     // A target the user named but the globs exclude used to vanish silently
     // ("ok, 0 file(s) checked"). Say which glob took it; the exit code stays.
-    const rel = project.toRel(abs);
-    const hit = rel && !rel.startsWith("../") ? project.excludedBy(st.isDirectory() ? `${rel}/` : rel) : null;
+    let hit = null;
+    for (const p of chain) {
+      const rel = p.toRel(abs);
+      hit = rel && !rel.startsWith("../") ? p.excludedBy(st.isDirectory() ? `${rel}/` : rel) : null;
+      if (hit) break;
+    }
     if (hit && st.isDirectory()) {
       // A glob can match "dir/" without matching the files below it
       // (**/theme/tokens* vs src/theme/tokens-v2/a.css), so decide after the
       // walks, from what was actually collected.
-      dirHits.push({ t, abs, hit, project });
+      dirHits.push({ t, abs, hit });
     } else if (hit) {
       console.error(`no-hardcode: note: ${t} not checked: matches ${hit.label} glob "${hit.glob}".`);
       explained++;
@@ -229,8 +250,8 @@ export async function run(argv) {
       console.error(`no-hardcode: note: ${t} not checked: ${extname(abs) ? `${extname(abs)} files are` : "files without an extension are"} not linted (supported: ${LINTED_EXT.join(" ")}).`);
       explained++;
     }
-    if (st.isDirectory()) walk(abs, [project]);
-    else addFile(abs, [project]);
+    if (st.isDirectory()) walk(abs, chain);
+    else addFile(abs, chain);
   }
   const allFiles = [...projects.values()].flatMap((p) => [...p.files]);
   for (const { t, abs, hit } of dirHits) {

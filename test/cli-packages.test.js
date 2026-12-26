@@ -65,4 +65,19 @@ describe("cli: packages and project paths", () => {
     assert.equal(r.stdout.match(/c\.ts:1/g)?.length, 1, r.stdout);
     assert.match(r.stdout, /1 file\(s\) checked/);
   });
+
+  it("applies the root's ignore globs when the root and a nested package are both named, in any order", (t) => {
+    const dir = tree(t, {
+      "package.json": { name: "root", noHardcode: { ignore: ["packages/*/src/gen/*.ts"] } },
+      "packages/ui/package.json": { name: "ui" },
+      "packages/ui/src/gen/out.ts": color("#ff0000"),
+      "packages/ui/src/c.ts": color("#00ff00"),
+    });
+    for (const args of [[".", "packages/ui"], ["packages/ui", "."], [".", "packages/ui/src/gen/out.ts"]]) {
+      const r = run(dir, ...args);
+      assert.doesNotMatch(r.stdout, /out\.ts/, `${args.join(" ")}: ${r.stdout}`);
+    }
+    // Named alone, a nested package keeps using only its own package.json.
+    assert.match(run(dir, "packages/ui").stdout, /out\.ts/);
+  });
 });
