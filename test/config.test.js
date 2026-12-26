@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import plugin, { configs, rules, recommended, astro } from "no-hardcode/eslint";
 import stylelintConfig from "no-hardcode/stylelint";
 import { checkClassToken, isTokenOnlyValue, finalUtility } from "../src/shared/tailwind.js";
+import { join } from "node:path";
+import { findPackageRoot } from "../src/shared/config.js";
 
 describe("exports", () => {
   it("eslint plugin shape", () => {
@@ -17,7 +19,7 @@ describe("exports", () => {
   it("stylelint config shape", () => {
     assert.equal(stylelintConfig.rules["color-no-hex"], true);
     assert.equal(stylelintConfig.rules["color-named"][0], "never");
-    assert.ok(stylelintConfig.ignoreFiles.includes("/**/tokens/**"));
+    assert.ok(stylelintConfig.ignoreFiles.includes(join(findPackageRoot(), "**/tokens/**")));
   });
 });
 

@@ -31,19 +31,19 @@ export const rules = {
   "no-hardcode/no-arbitrary-tailwind": true,
 };
 
-// Leading "/" makes stylelint use a glob as is, instead of resolving it
-// against this config file's directory inside node_modules.
-const anywhere = (glob) => (glob.startsWith("**/") ? `/${glob}` : glob);
-
 /** Build the shareable config for a project root (reads package.json `noHardcode`). */
 export function createConfig({ cwd = process.cwd() } = {}) {
   const project = loadProjectConfig(cwd);
-  const projectGlobs = [...project.userAllow, ...project.userIgnore].map((g) =>
+  // stylelint resolves relative globs against this config file's directory
+  // (inside node_modules), so every glob is anchored to the project root. A
+  // bare "/**/tokens/**" would also match folders above the project, so a
+  // checkout under ~/work/tokens/app would skip all of its CSS.
+  const globs = [...DEFAULT_ALLOW, ...project.userAllow, ...project.userIgnore].map((g) =>
     isAbsolute(g) ? g : join(project.root, g),
   );
   return {
     plugins,
-    ignoreFiles: [...DEFAULT_ALLOW.map(anywhere), ...projectGlobs],
+    ignoreFiles: globs,
     rules: { ...rules },
     overrides: [{ files: HTML_LIKE_FILES, customSyntax: postcssHtml }],
   };

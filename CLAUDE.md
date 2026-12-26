@@ -28,7 +28,7 @@ Release: bump `version`, commit, `git tag vX.Y.Z`, push the tag. Never move a ta
 
 ## Gotchas
 
-- stylelint resolves relative `ignoreFiles` against the config file's dir (inside node_modules), so default allow globs are written as `/**/tokens/**`; project globs are joined to the project root.
+- stylelint resolves relative `ignoreFiles` against the config file's dir (inside node_modules), so default and project globs are joined to the project root (a bare `/**/tokens/**` would also match folders above the project).
 - `customSyntax` is passed as the imported `postcss-html` module, not a string, so it resolves from this package.
 - `astro-eslint-parser` only has an `import` export: `require.resolve` fails, use `src/shared/resolve.js`.
 - `typescript-eslint` 8 supports TypeScript < 6.1, so `typescript` is pinned `~6.0`.

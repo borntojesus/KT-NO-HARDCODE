@@ -42,7 +42,7 @@ node bin/no-hardcode.js fixtures/bad    # must exit 1
 
 ## Known traps (from CLAUDE.md)
 
-- stylelint resolves relative `ignoreFiles` against the config file's dir (inside `node_modules`), so default allow globs are written `/**/tokens/**`; project globs are joined to the project root.
+- stylelint resolves relative `ignoreFiles` against the config file's dir (inside `node_modules`), so default and project globs are joined to the project root (a bare `/**/tokens/**` would also match folders above the project).
 - `customSyntax` is passed as the imported `postcss-html` module, not a string.
 - `astro-eslint-parser` only has an `import` export: use `src/shared/resolve.js`, not `require.resolve`.
 - `typescript` is pinned `~6.0` because `typescript-eslint` 8 supports TypeScript < 6.1.

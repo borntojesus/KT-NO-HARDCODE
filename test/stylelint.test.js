@@ -121,7 +121,7 @@ describe("stylelint config", () => {
     }
     mkdirSync(join(dir, "src/components"), { recursive: true });
     writeFileSync(join(dir, "src/components/a.css"), `.a { color: #fff; }`);
-    const { results } = await stylelint.lint({ files: join(dir, "src/**/*.css"), config });
+    const { results } = await stylelint.lint({ files: join(dir, "src/**/*.css"), config: createConfig({ cwd: dir }) });
     const flagged = results.filter((r) => !r.ignored && r.warnings.length).map((r) => r.source);
     assert.deepEqual(flagged, [join(dir, "src/components/a.css")]);
   });
@@ -140,6 +140,15 @@ describe("stylelint config", () => {
     const { results } = await stylelint.lint({ files: join(dir, "src/**/*.css"), config: createConfig({ cwd: dir }) });
     const flagged = results.filter((r) => !r.ignored && r.warnings.length).map((r) => r.source);
     assert.deepEqual(flagged, [join(dir, "src/b.css")]);
+  });
+
+  it("still lints a project that sits below a folder named tokens", async () => {
+    const dir = join(mkdtempSync(join(tmpdir(), "nh-")), "tokens", "app");
+    mkdirSync(join(dir, "src"), { recursive: true });
+    writeFileSync(join(dir, "package.json"), "{}");
+    writeFileSync(join(dir, "src/a.css"), `.a { color: #fff; }`);
+    const { results } = await stylelint.lint({ files: join(dir, "src/**/*.css"), config: createConfig({ cwd: dir }) });
+    assert.deepEqual(results.map((r) => [r.ignored ?? false, r.warnings.map((w) => w.rule)]), [[false, ["color-no-hex"]]]);
   });
 
   it("respects stylelint-disable comments", async () => {
